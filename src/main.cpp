@@ -658,7 +658,10 @@ LRESULT CALLBACK ControllerProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         if(w==ScrollStopHotkey && app.scroll){EndScrollCapture(false);return 0;}
         if(imago::HandleSettingsHotkey(l))return 0;
         if(app.hotkeys.CaptureId() && w==static_cast<WPARAM>(app.hotkeys.CaptureId()))ScheduleCapture();
-        else if(app.hotkeys.PinId() && w==static_cast<WPARAM>(app.hotkeys.PinId()))PinClipboard();return 0;
+        else if(app.hotkeys.PinId() && w==static_cast<WPARAM>(app.hotkeys.PinId()))PinClipboard();
+        else if(app.hotkeys.RecordVideoId() && w==static_cast<WPARAM>(app.hotkeys.RecordVideoId()))ScheduleCapture(true);
+        else if(app.hotkeys.RecordGifId() && w==static_cast<WPARAM>(app.hotkeys.RecordGifId()))ScheduleCapture(true);
+        return 0;
     case WM_TIMER:
         if(w==UpdateNoticeTimer){PresentUpdateNotice();return 0;}
         if(w==AutoUpdateTimer){KillTimer(window,AutoUpdateTimer);if(app.settings.checkUpdates && imago::AutomaticUpdateDue())CheckUpdates(false);return 0;}
