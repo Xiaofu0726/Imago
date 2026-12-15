@@ -846,7 +846,7 @@ LRESULT CALLBACK OverlayProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         c.pendingSnap=!c.selected && app.settings.windowSnap && !(GetKeyState(VK_SHIFT)&0x8000)
             ?imago::WindowAt(c.windows,point):std::optional<RECT>{};
         c.edges=SelectionEdges(point);c.original=c.selection;c.anchor=point;c.dragging=true;c.pointer=point;
-        if(!c.edges){c.selected=false;c.selection={point.x,point.y,point.x,point.y};}
+        if(!c.edges){c.selected=false;c.selection=c.pendingSnap?*c.pendingSnap:RECT{point.x,point.y,point.x,point.y};}
         HideToolbar();SetFocus(window);SetCapture(window);InvalidateRect(window,nullptr,FALSE);return 0;
     }
     case WM_MOUSEMOVE:{
@@ -862,7 +862,7 @@ LRESULT CALLBACK OverlayProc(HWND window,UINT message,WPARAM w,LPARAM l) {
             if(c.edges&1)rect.left=c.pointer.x;if(c.edges&2)rect.top=c.pointer.y;
             if(c.edges&4)rect.right=c.pointer.x;if(c.edges&8)rect.bottom=c.pointer.y;
             c.selection=imago::NormalizeRect({rect.left,rect.top},{rect.right,rect.bottom},c.desktop.width,c.desktop.height);
-        }else c.selection=imago::NormalizeRect(c.anchor,c.pointer,c.desktop.width,c.desktop.height);
+        }else if(!c.pendingSnap)c.selection=imago::NormalizeRect(c.anchor,c.pointer,c.desktop.width,c.desktop.height);
         InvalidateRect(window,nullptr,FALSE);return 0;
     }
     case WM_LBUTTONUP:
