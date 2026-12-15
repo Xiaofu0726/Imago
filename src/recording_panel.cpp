@@ -138,7 +138,7 @@ struct RecordingPanel::Impl {
         const int id=static_cast<int>(item.CtlID);ToolbarIcon icon=ToolbarIcon::Crop;
         switch(id) {
         case Back:icon=ToolbarIcon::Screenshot;break;case Reselect:icon=ToolbarIcon::Crop;break;
-        case RecordingMode:icon=ToolbarIcon::Record;break;
+        case RecordingMode:icon=options.format==RecordingFormat::Gif?ToolbarIcon::Gif:ToolbarIcon::Record;break;
         case Copy:icon=ToolbarIcon::Copy;break;case Save:icon=ToolbarIcon::Save;break;
         case Preview:icon=ToolbarIcon::Play;break;case Close:icon=ToolbarIcon::Cancel;break;
         case Computer:icon=options.systemAudio?ToolbarIcon::Speaker:ToolbarIcon::SpeakerMuted;break;

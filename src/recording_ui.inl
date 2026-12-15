@@ -22,6 +22,7 @@ void EnterRecordingMode(bool gif) {
     if(gif)panel->SetFormat(imago::RecordingFormat::Gif);
     EndTextEdit(true);auto& c=*app.capture;c.screenshotTool=c.tool;c.tool=CaptureTool::Crop;c.recordingMode=true;
     c.ocrMessage.clear();app.recordingPanel=std::move(panel);LayoutToolbar();InvalidateRect(app.overlay,nullptr,FALSE);
+    if(c.selected && !c.dragging)ShowRecordingPanel();
 }
 void BackToScreenshot() {
     if(app.recorder || !app.capture)return;
