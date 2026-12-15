@@ -17,7 +17,7 @@ UINT ToolCommand(CaptureTool tool) {
     }
     return SelectToolCommand;
 }
-constexpr float ToolbarWidth=608.f,ToolbarHeight=48.f,ToolPaletteWidth=336.f;
+constexpr float ToolbarWidth=644.f,ToolbarHeight=48.f,ToolPaletteWidth=300.f;
 constexpr float StylePaletteWidth=304.f,StylePaletteHeight=188.f;
 constexpr UINT_PTR PaletteMotionTimer=43;
 constexpr COLORREF CaptureColors[]{RGB(232,17,35),RGB(247,99,12),RGB(255,185,0),RGB(16,124,16),
@@ -138,12 +138,12 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
     const bool colorSwatch=item.CtlID>=FirstColorCommand && item.CtlID<FirstColorCommand+std::size(CaptureColors);
     const bool active=item.CtlID==ScreenshotModeCommand || (colorSwatch && c.color==CaptureColors[item.CtlID-FirstColorCommand]) ||
         item.CtlID==ToolCommand(c.tool) || (item.CtlID==ColorCommand && c.styleExpanded) || (item.CtlID==ToolsCommand &&
-        (c.toolsExpanded || (c.tool!=CaptureTool::Crop && c.tool!=CaptureTool::Select && c.tool!=CaptureTool::Rectangle && c.tool!=CaptureTool::Arrow)));
+        (c.toolsExpanded || (c.tool!=CaptureTool::Crop && c.tool!=CaptureTool::Select && c.tool!=CaptureTool::Rectangle && c.tool!=CaptureTool::Arrow && c.tool!=CaptureTool::Text)));
     const float hot=enabled?((item.itemState&ODS_SELECTED)?1.f:imago::ButtonHover(item.hwndItem)):0.f;
     imago::IconButtonStyle style;
     style.background=p.background;
     style.fill=primary?imago::BlendColor(p.accent,p.accentText,hot*.1f):imago::BlendColor(active?p.surface:p.background,p.border,hot);
-    style.foreground=!enabled?p.muted:primary?p.accentText:(!p.highContrast && (item.CtlID==RectangleToolCommand || item.CtlID==ArrowToolCommand))?RGB(232,17,35):active?p.accentInk:p.text;
+    style.foreground=!enabled?p.muted:primary?p.accentText:(!p.highContrast && (item.CtlID==RectangleToolCommand || item.CtlID==ArrowToolCommand))?RGB(232,17,35):(!p.highContrast && item.CtlID==TextToolCommand)?RGB(0,120,212):item.CtlID==ToolsCommand?p.muted:active?p.accentInk:p.text;
     style.border=colorSwatch && active?p.accentInk:p.highContrast?p.border:style.fill;
     style.focus=primary?p.accentText:p.accentInk;style.swatch=colorSwatch?CaptureColors[item.CtlID-FirstColorCommand]:c.color;
     style.dropdown=item.CtlID==ColorCommand;
@@ -288,8 +288,8 @@ void LayoutToolbar() {
     c.toolbar={left,top,left+width,top+height};
     float x=8;
     for(std::size_t i=0;i<c.buttons.size();++i) {
-        if(i==3 || i==9 || i==12)x+=8;
-        const float buttonWidth=i==5?20.f:i==6?40.f:32.f;
+        if(i==3 || i==10 || i==13)x+=8;
+        const float buttonWidth=i==6?20.f:i==7?40.f:32.f;
         MoveWindow(c.buttons[i],left+Px(x,c.scale),top+margin,Px(buttonWidth,c.scale),Px(32,c.scale),TRUE);
         ShowWindow(c.buttons[i],SW_SHOWNOACTIVATE);
         x+=buttonWidth+4;
@@ -1028,7 +1028,7 @@ void BeginCapture(bool recording, bool gif) {
     c.font.reset(MakeFont(12,c.scale));c.stroke=3*c.scale;c.textSize=24*c.scale;
     const std::pair<UINT,const wchar_t*> buttons[]{
         {ScreenshotModeCommand,L"截图模式（当前）"},{GifRecordingCommand,L"切换到 GIF 录制模式"},{RecordingCommand,L"切换到录屏模式"},
-        {RectangleToolCommand,L"矩形 (R) · Shift 绘制正方形"},{ArrowToolCommand,L"箭头 (A)"},
+        {RectangleToolCommand,L"矩形 (R) · Shift 绘制正方形"},{ArrowToolCommand,L"箭头 (A)"},{TextToolCommand,L"文本 (T)"},
         {ToolsCommand,L"更多标注工具"},{ColorCommand,L"颜色与样式 · 线粗 / 字号 / 马赛克强度"},
         {UndoCommand,L"撤销 (Ctrl+Z)"},{RedoCommand,L"重做 (Ctrl+Y)"},
         {PickerCommand,L"取色器 (E) · HEX / RGB · Ctrl+C 复制颜色"},
@@ -1044,7 +1044,7 @@ void BeginCapture(bool recording, bool gif) {
     }
     const std::pair<UINT,const wchar_t*> toolButtons[]{
         {EllipseToolCommand,L"圆形 / 椭圆 (O) · Shift 绘制正圆"},{FreehandToolCommand,L"自由画笔 (D)"},
-        {NumberToolCommand,L"自动编号 (N)"},{TextToolCommand,L"文本 (T)"},
+        {NumberToolCommand,L"自动编号 (N)"},
         {RedactToolCommand,L"实色遮盖 (B)"},{MosaicToolCommand,L"像素马赛克 (M)"},
         {BlurToolCommand,L"模糊马赛克 (Shift+M)"},{SelectToolCommand,L"选择标注 (V)"},
         {CropToolCommand,L"调整选区 (C)"}};
