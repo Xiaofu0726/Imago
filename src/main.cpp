@@ -327,9 +327,8 @@ void ShowTrayMenu(POINT point) {
     const auto pinLabel=L"贴出剪贴板图片\t"+imago::HotkeyText(app.settings.pin);
     AppendMenuW(menu, MF_STRING, CaptureCommand, captureLabel.c_str());
     const auto recordLabel=L"录制视频 (MP4)\t"+imago::HotkeyText(app.settings.recordVideo);
-    const auto gifLabel=L"录制 GIF 动图\t"+imago::HotkeyText(app.settings.recordGif);
     AppendMenuW(menu, MF_STRING, RecordingCommand, recordLabel.c_str());
-    AppendMenuW(menu, MF_STRING, GifRecordingCommand, gifLabel.c_str());
+    AppendMenuW(menu, MF_STRING, GifRecordingCommand, L"录制 GIF 动图");
     AppendMenuW(menu, MF_STRING, ClipboardPinCommand, pinLabel.c_str());
     if(app.recorder)AppendMenuW(menu,MF_STRING,StopRecordingCommand,L"停止录屏，选择复制或保存");
     AppendMenuW(menu,MF_STRING,RecordingFolderCommand,L"打开录像暂存目录");
@@ -664,7 +663,6 @@ LRESULT CALLBACK ControllerProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         if(app.hotkeys.CaptureId() && w==static_cast<WPARAM>(app.hotkeys.CaptureId()))ScheduleCapture();
         else if(app.hotkeys.PinId() && w==static_cast<WPARAM>(app.hotkeys.PinId()))PinClipboard();
         else if(app.hotkeys.RecordVideoId() && w==static_cast<WPARAM>(app.hotkeys.RecordVideoId()))ScheduleCapture(true,false);
-        else if(app.hotkeys.RecordGifId() && w==static_cast<WPARAM>(app.hotkeys.RecordGifId()))ScheduleCapture(true,true);
         return 0;
     case WM_TIMER:
         if(w==UpdateNoticeTimer){PresentUpdateNotice();return 0;}

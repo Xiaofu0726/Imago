@@ -87,9 +87,7 @@ bool SaveSettings(const Settings& settings) {
         "\r\nCaptureKey="+std::to_string(settings.capture.key)+"\r\nPinModifiers="+std::to_string(settings.pin.modifiers)+
         "\r\nPinKey="+std::to_string(settings.pin.key)+
         "\r\nRecordVideoModifiers="+std::to_string(settings.recordVideo.modifiers)+
-        "\r\nRecordVideoKey="+std::to_string(settings.recordVideo.key)+
-        "\r\nRecordGifModifiers="+std::to_string(settings.recordGif.modifiers)+
-        "\r\nRecordGifKey="+std::to_string(settings.recordGif.key)+"\r\nWindowSnap="+(settings.windowSnap?"1":"0")+
+        "\r\nRecordVideoKey="+std::to_string(settings.recordVideo.key)+"\r\nWindowSnap="+(settings.windowSnap?"1":"0")+
         "\r\nSystemAccent="+(settings.systemAccent?"1":"0")+"\r\nAccentColor="+std::to_string(settings.accentColor&0xffffff)+
         "\r\nAnimations="+(settings.animations?"1":"0")+"\r\nCheckUpdates="+(settings.checkUpdates?"1":"0")+
         "\r\nStartMinimized="+(settings.startMinimized?"1":"0")+
@@ -115,11 +113,9 @@ Settings LoadSettings() {
     Hotkey capture{number(L"CaptureModifiers",settings.capture.modifiers),number(L"CaptureKey",settings.capture.key)};
     Hotkey pin{number(L"PinModifiers",settings.pin.modifiers),number(L"PinKey",settings.pin.key)};
     Hotkey recordVideo{number(L"RecordVideoModifiers",settings.recordVideo.modifiers),number(L"RecordVideoKey",settings.recordVideo.key)};
-    Hotkey recordGif{number(L"RecordGifModifiers",settings.recordGif.modifiers),number(L"RecordGifKey",settings.recordGif.key)};
     if(Valid(capture))settings.capture=capture;
     if(Valid(pin) && (pin.empty() || pin!=settings.capture))settings.pin=pin;
     if(Valid(recordVideo) && (recordVideo.empty() || (recordVideo!=settings.capture && recordVideo!=settings.pin)))settings.recordVideo=recordVideo;
-    if(Valid(recordGif) && (recordGif.empty() || (recordGif!=settings.capture && recordGif!=settings.pin && recordGif!=settings.recordVideo)))settings.recordGif=recordGif;
     settings.windowSnap=number(L"WindowSnap",1)!=0;
     settings.systemAccent=number(L"SystemAccent",1)!=0;
     const auto accent=number(L"AccentColor",settings.accentColor);
@@ -146,15 +142,14 @@ void HotkeyBindings::Initialize(HWND owner,const Settings& settings) {
     if(!settings.capture.empty() && RegisterHotKey(owner,1,settings.capture.modifiers|MOD_NOREPEAT,settings.capture.key))captureId_=1;
     if(!settings.pin.empty() && RegisterHotKey(owner,2,settings.pin.modifiers|MOD_NOREPEAT,settings.pin.key))pinId_=2;
     if(!settings.recordVideo.empty() && RegisterHotKey(owner,3,settings.recordVideo.modifiers|MOD_NOREPEAT,settings.recordVideo.key))recordVideoId_=3;
-    if(!settings.recordGif.empty() && RegisterHotKey(owner,4,settings.recordGif.modifiers|MOD_NOREPEAT,settings.recordGif.key))recordGifId_=4;
 }
 void HotkeyBindings::Clear() {
-    for(int id:{captureId_,pinId_,recordVideoId_,recordGifId_})if(id)UnregisterHotKey(owner_,id);
-    captureId_=pinId_=recordVideoId_=recordGifId_=0;
+    for(int id:{captureId_,pinId_,recordVideoId_})if(id)UnregisterHotKey(owner_,id);
+    captureId_=pinId_=recordVideoId_=0;
 }
 bool HotkeyBindings::ApplyAndSave(const Settings& settings,std::wstring& error) {
-    const std::array<Hotkey,4> keys{settings.capture,settings.pin,settings.recordVideo,settings.recordGif};
-    const std::array<const wchar_t*,4> names{L"截图快捷键",L"贴图快捷键",L"视频录制快捷键",L"GIF 录制快捷键"};
+    const std::array<Hotkey,3> keys{settings.capture,settings.pin,settings.recordVideo};
+    const std::array<const wchar_t*,3> names{L"截图快捷键",L"贴图快捷键",L"视频录制快捷键"};
     for(const auto& k:keys) {
         if(!Valid(k)) {
             error=L"请使用 Ctrl/Alt 组合、F1–F11 或 Print Screen（清空可禁用）；F12 由系统保留。";return false;
@@ -168,9 +163,9 @@ bool HotkeyBindings::ApplyAndSave(const Settings& settings,std::wstring& error) 
             }
         }
     }
-    const std::array<std::pair<int,Hotkey>,4> existing{{{captureId_,current_.capture},{pinId_,current_.pin},{recordVideoId_,current_.recordVideo},{recordGifId_,current_.recordGif}}};
+    const std::array<std::pair<int,Hotkey>,3> existing{{{captureId_,current_.capture},{pinId_,current_.pin},{recordVideoId_,current_.recordVideo}}};
     struct Pending {
-        HWND owner;std::array<int,4> ids{};
+        HWND owner;std::array<int,3> ids{};
         ~Pending(){for(int id:ids)if(id)UnregisterHotKey(owner,id);}
     } pending{owner_,{}};
     auto usedId=[&](int id) {
@@ -181,14 +176,14 @@ bool HotkeyBindings::ApplyAndSave(const Settings& settings,std::wstring& error) 
     auto reserve=[&](Hotkey key,int index)->int {
         if(key.empty())return 0;
         for(const auto& [eid,ekey]:existing)if(eid && key==ekey)return eid;
-        for(int id=1;id<=8;++id)if(!usedId(id)) {
+        for(int id=1;id<=6;++id)if(!usedId(id)) {
             if(!RegisterHotKey(owner_,id,key.modifiers|MOD_NOREPEAT,key.key))return -1;
             pending.ids[index]=id;return id;
         }
         return -1;
     };
-    std::array<int,4> nextIds{};
-    for(int i=0;i<4;++i) {
+    std::array<int,3> nextIds{};
+    for(int i=0;i<3;++i) {
         nextIds[i]=reserve(keys[i],i);
         if(nextIds[i]<0){error=std::wstring(names[i])+L"被占用或不可用，请换一个组合。";return false;}
     }
@@ -203,7 +198,7 @@ bool HotkeyBindings::ApplyAndSave(const Settings& settings,std::wstring& error) 
     for(const auto& [eid,_]:existing) {
         if(eid && std::find(nextIds.begin(),nextIds.end(),eid)==nextIds.end())UnregisterHotKey(owner_,eid);
     }
-    captureId_=nextIds[0];pinId_=nextIds[1];recordVideoId_=nextIds[2];recordGifId_=nextIds[3];
+    captureId_=nextIds[0];pinId_=nextIds[1];recordVideoId_=nextIds[2];
     current_=settings;pending.ids={};return true;
 }
 bool ShowSettingsDialog(HINSTANCE instance,HWND owner,Settings& settings,HotkeyBindings& bindings) {
@@ -217,7 +212,7 @@ bool HandleSettingsHotkey(LPARAM keyData) {
     if(!activeSettings || !IsWindow(activeSettings))return false;
     HWND focus=GetFocus();
     if(focus==GetDlgItem(activeSettings,IDC_CAPTURE_HOTKEY) || focus==GetDlgItem(activeSettings,IDC_PIN_HOTKEY) ||
-       focus==GetDlgItem(activeSettings,IDC_RECORD_VIDEO_HOTKEY) || focus==GetDlgItem(activeSettings,IDC_RECORD_GIF_HOTKEY)) {
+       focus==GetDlgItem(activeSettings,IDC_RECORD_VIDEO_HOTKEY)) {
         // Our existing global binding may consume this keystroke before the native editor sees it.
         SendMessageW(focus,HKM_SETHOTKEY,HotkeyWord({LOWORD(keyData),HIWORD(keyData)}),0);
     }

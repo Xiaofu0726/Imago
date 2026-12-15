@@ -109,6 +109,11 @@ void ToolbarRenderer::Icon(ToolbarIcon icon,COLORREF swatch) {
     case ToolbarIcon::Scroll:
         line(7,20,7,4);path({{3,8},{7,4},{11,8}});
         line(17,4,17,20);path({{13,16},{17,20},{21,16}});break;
+    case ToolbarIcon::Gif:
+        rect(2.5f,5,21.5f,19);
+        path({{9,9},{6,9},{6,15},{9,15},{9,12},{7.5f,12}});
+        line(12,9,12,15);
+        path({{18,9},{15,9},{15,15}});line(15,12,17.5f,12);break;
     case ToolbarIcon::Record:rect(3,6,15,18);path({{15,10},{21,6},{21,18},{15,14}});break;
     case ToolbarIcon::Screenshot:
         path({{3,7},{7,7},{9,4},{15,4},{17,7},{21,7},{21,20},{3,20},{3,7}});

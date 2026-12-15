@@ -17,7 +17,7 @@ UINT ToolCommand(CaptureTool tool) {
     }
     return SelectToolCommand;
 }
-constexpr float ToolbarWidth=520.f,ToolbarHeight=48.f,ToolPaletteWidth=336.f;
+constexpr float ToolbarWidth=556.f,ToolbarHeight=48.f,ToolPaletteWidth=336.f;
 constexpr float StylePaletteWidth=304.f,StylePaletteHeight=188.f;
 constexpr UINT_PTR PaletteMotionTimer=43;
 constexpr COLORREF CaptureColors[]{RGB(232,17,35),RGB(247,99,12),RGB(255,185,0),RGB(16,124,16),
@@ -137,6 +137,7 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
     case RedoCommand:icon=Icon::Redo;break;
     case OcrCommand:icon=Icon::Ocr;break;
     case ScrollCommand:icon=Icon::Scroll;break;
+    case GifRecordingCommand:icon=Icon::Gif;break;
     case RecordingCommand:icon=Icon::Record;break;
     case ScreenshotModeCommand:icon=Icon::Screenshot;break;
     case PinCommand:icon=Icon::Pin;break;
@@ -300,8 +301,8 @@ void LayoutToolbar() {
     c.toolbar={left,top,left+width,top+height};
     float x=8;
     for(std::size_t i=0;i<c.buttons.size();++i) {
-        if(i==2 || i==6 || i==9)x+=8;
-        const float buttonWidth=(i==2 || i==3)?40.f:32.f;
+        if(i==3 || i==7 || i==10)x+=8;
+        const float buttonWidth=(i==3 || i==4)?40.f:32.f;
         MoveWindow(c.buttons[i],left+Px(x,c.scale),top+margin,Px(buttonWidth,c.scale),Px(32,c.scale),TRUE);
         ShowWindow(c.buttons[i],SW_SHOWNOACTIVATE);
         x+=buttonWidth+4;
@@ -768,7 +769,8 @@ void CaptureCommandAction(UINT command) {
     case SaveCommand:SaveCapture();return;
     case OcrCommand:RecognizeCaptureText();return;
     case ScrollCommand:StartScrollCapture();return;
-    case RecordingCommand:EnterRecordingMode();return;
+    case GifRecordingCommand:EnterRecordingMode(true);return;
+    case RecordingCommand:EnterRecordingMode(false);return;
     case ScreenshotModeCommand:return;
     case SelectToolCommand:SetCaptureTool(CaptureTool::Select);return;
     case RectangleToolCommand:SetCaptureTool(CaptureTool::Rectangle);return;
@@ -1038,7 +1040,7 @@ void BeginCapture(bool recording, bool gif) {
     c.scale=std::min(c.scale,std::max(.5f,(work.right-work.left-24)/ToolbarWidth));
     c.font.reset(MakeFont(12,c.scale));c.stroke=3*c.scale;c.textSize=24*c.scale;
     const std::pair<UINT,const wchar_t*> buttons[]{
-        {ScreenshotModeCommand,L"截图模式（当前）"},{RecordingCommand,L"切换到录屏模式"},
+        {ScreenshotModeCommand,L"截图模式（当前）"},{GifRecordingCommand,L"切换到 GIF 录制模式"},{RecordingCommand,L"切换到录屏模式"},
         {ToolsCommand,L"标注工具"},{ColorCommand,L"颜色与样式 · 线粗 / 字号 / 马赛克强度"},
         {UndoCommand,L"撤销 (Ctrl+Z)"},{RedoCommand,L"重做 (Ctrl+Y)"},
         {PickerCommand,L"取色器 (E) · HEX / RGB · Ctrl+C 复制颜色"},

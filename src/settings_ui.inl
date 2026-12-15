@@ -68,7 +68,6 @@ void FillDialog(HWND window,DialogState& state,const Settings& settings) {
     SendDlgItemMessageW(window,IDC_CAPTURE_HOTKEY,HKM_SETHOTKEY,HotkeyWord(settings.capture),0);
     SendDlgItemMessageW(window,IDC_PIN_HOTKEY,HKM_SETHOTKEY,HotkeyWord(settings.pin),0);
     SendDlgItemMessageW(window,IDC_RECORD_VIDEO_HOTKEY,HKM_SETHOTKEY,HotkeyWord(settings.recordVideo),0);
-    SendDlgItemMessageW(window,IDC_RECORD_GIF_HOTKEY,HKM_SETHOTKEY,HotkeyWord(settings.recordGif),0);
     CheckDlgButton(window,IDC_WINDOW_SNAP,settings.windowSnap?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(window,IDC_STARTUP,settings.startup?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(window,IDC_START_MINIMIZED,settings.startMinimized?BST_CHECKED:BST_UNCHECKED);
@@ -122,12 +121,10 @@ void CreateSettingsControls(HWND window,DialogState& state) {
     label(L"框选截图",{44,162,232,186},2);
     label(L"剪贴板贴图",{44,206,232,230},2);
     label(L"视频录制",{44,250,232,274},2);
-    label(L"GIF 录制",{44,294,232,318},2);
     control(HOTKEY_CLASSW,L"",IDC_CAPTURE_HOTKEY,WS_TABSTOP|WS_BORDER,{260,156,634,188},2);
     control(HOTKEY_CLASSW,L"",IDC_PIN_HOTKEY,WS_TABSTOP|WS_BORDER,{260,200,634,232},2);
     control(HOTKEY_CLASSW,L"",IDC_RECORD_VIDEO_HOTKEY,WS_TABSTOP|WS_BORDER,{260,244,634,276},2);
-    control(HOTKEY_CLASSW,L"",IDC_RECORD_GIF_HOTKEY,WS_TABSTOP|WS_BORDER,{260,288,634,320},2);
-    button(L"截图使用 Print Screen",IDC_PRINT_SCREEN,{260,332,480,364},2);
+    button(L"截图使用 Print Screen",IDC_PRINT_SCREEN,{260,296,480,328},2);
     label(L"点击输入框后按下组合键即可更改；按 Backspace / Delete 可清空并禁用。",{44,376,634,398},2,1,true);
     label(L"支持 Ctrl / Alt 组合、F1–F11 或 Print Screen；冲突时会提示并保留原有绑定。",{44,400,634,422},2,1,true);
     control(L"STATIC",L"",IDC_SETTINGS_ERROR,SS_LEFT,{24,440,656,474},-1,1,true,false);
@@ -136,7 +133,6 @@ void CreateSettingsControls(HWND window,DialogState& state) {
     SendDlgItemMessageW(window,IDC_CAPTURE_HOTKEY,HKM_SETRULES,0,0);
     SendDlgItemMessageW(window,IDC_PIN_HOTKEY,HKM_SETRULES,0,0);
     SendDlgItemMessageW(window,IDC_RECORD_VIDEO_HOTKEY,HKM_SETRULES,0,0);
-    SendDlgItemMessageW(window,IDC_RECORD_GIF_HOTKEY,HKM_SETRULES,0,0);
     SendMessageW(window,DM_SETDEFID,IDOK,0);
 }
 void PaintSettings(HWND window,DialogState& state) {
@@ -272,7 +268,7 @@ INT_PTR CALLBACK SettingsProc(HWND window,UINT message,WPARAM w,LPARAM l) noexce
             case IDCANCEL:EndDialog(window,IDCANCEL);return TRUE;
             case IDOK: {
                 Settings next=state->draft;next.capture=ReadHotkey(window,IDC_CAPTURE_HOTKEY);next.pin=ReadHotkey(window,IDC_PIN_HOTKEY);
-                next.recordVideo=ReadHotkey(window,IDC_RECORD_VIDEO_HOTKEY);next.recordGif=ReadHotkey(window,IDC_RECORD_GIF_HOTKEY);
+                next.recordVideo=ReadHotkey(window,IDC_RECORD_VIDEO_HOTKEY);
                 next.windowSnap=IsDlgButtonChecked(window,IDC_WINDOW_SNAP)==BST_CHECKED;next.startup=IsDlgButtonChecked(window,IDC_STARTUP)==BST_CHECKED;
                 next.startMinimized=IsDlgButtonChecked(window,IDC_START_MINIMIZED)==BST_CHECKED;
                 next.checkUpdates=IsDlgButtonChecked(window,IDC_CHECK_UPDATES)==BST_CHECKED;
@@ -280,7 +276,7 @@ INT_PTR CALLBACK SettingsProc(HWND window,UINT message,WPARAM w,LPARAM l) noexce
                 if(traySel>=0 && traySel<=static_cast<LRESULT>(TrayLeftClickAction::RecordVideo))next.trayLeftClick=static_cast<TrayLeftClickAction>(traySel);
                 std::wstring error;
                 if(!state->bindings.ApplyAndSave(next,error)) {
-                    if(!Valid(next.capture) || !Valid(next.pin) || !Valid(next.recordVideo) || !Valid(next.recordGif) ||
+                    if(!Valid(next.capture) || !Valid(next.pin) || !Valid(next.recordVideo) ||
                        error.find(L"快捷键")!=std::wstring::npos)SelectSettingsPage(window,*state,2);
                     SetDlgItemTextW(window,IDC_SETTINGS_ERROR,error.c_str());return TRUE;
                 }

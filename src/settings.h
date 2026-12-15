@@ -12,7 +12,7 @@ struct Hotkey {
 enum class TrayLeftClickAction { Capture = 0, ShowWindow = 1, RecordVideo = 2 };
 struct Settings {
     Hotkey capture{MOD_CONTROL|MOD_ALT,'A'},pin{MOD_CONTROL|MOD_ALT,'P'};
-    Hotkey recordVideo{MOD_ALT,'R'},recordGif{MOD_ALT,'G'};
+    Hotkey recordVideo{MOD_ALT,'R'};
     bool windowSnap{true};
     bool startup{};
     bool startMinimized{};
@@ -32,11 +32,10 @@ public:
     int CaptureId() const { return captureId_; }
     int PinId() const { return pinId_; }
     int RecordVideoId() const { return recordVideoId_; }
-    int RecordGifId() const { return recordGifId_; }
 private:
     HWND owner_{};
     Settings current_;
-    int captureId_{},pinId_{},recordVideoId_{},recordGifId_{};
+    int captureId_{},pinId_{},recordVideoId_{};
 };
 bool ShowSettingsDialog(HINSTANCE instance,HWND owner,Settings& settings,HotkeyBindings& bindings);
 bool HandleSettingsHotkey(LPARAM keyData);

@@ -5,7 +5,7 @@
 
 namespace imago {
 enum class ToolbarIcon {
-    Select,Crop,Rectangle,Ellipse,Arrow,Freehand,AutoNumber,Text,Redact,Mosaic,Blur,Color,Picker,Undo,Redo,Scroll,Ocr,Record,Pin,Save,Copy,Cancel,
+    Select,Crop,Rectangle,Ellipse,Arrow,Freehand,AutoNumber,Text,Redact,Mosaic,Blur,Color,Picker,Undo,Redo,Scroll,Ocr,Gif,Record,Pin,Save,Copy,Cancel,
     Screenshot,Speaker,SpeakerMuted,Microphone,MicrophoneMuted,Resolution,FrameRate,StartRecording,Pause,Play,Stop
 };
 struct IconButtonStyle {
