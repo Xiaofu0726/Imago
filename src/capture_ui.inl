@@ -787,15 +787,18 @@ LRESULT CALLBACK OverlayProc(HWND window,UINT message,WPARAM w,LPARAM l) {
     case WM_SETCURSOR:
         if(reinterpret_cast<HWND>(w)==window && LOWORD(l)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(window,&p);SetSelectionCursor(p);return TRUE;}break;
     case WM_LBUTTONDBLCLK:{
-        if(!c.selected || c.pickingColor || c.ocrBusy || c.tool==CaptureTool::Crop)return 0;
+        if(!c.selected || c.pickingColor || c.ocrBusy || app.recorder || app.recordingPanel)return 0;
         const POINT point{GET_X_LPARAM(l),GET_Y_LPARAM(l)};
         if(PtInRect(&c.toolbar,point) || (c.toolsExpanded && PtInRect(&c.toolPalette,point)) ||
             (c.styleExpanded && PtInRect(&c.stylePalette,point)))return 0;
         if(c.textEdit && PtInRect(&c.textFrame,point)){SetFocus(c.textEdit);return 0;}
         CloseToolPalette();CloseStylePalette();
         EndAnnotationDrag(true);
-        auto index=imago::HitAnnotation(c.document.items,{static_cast<float>(GET_X_LPARAM(l)),static_cast<float>(GET_Y_LPARAM(l))},6*c.scale);
-        if(index && c.document.items[*index].kind==imago::AnnotationKind::Text)StartTextEdit(*index);
+        if(c.tool!=CaptureTool::Crop){
+            auto index=imago::HitAnnotation(c.document.items,{static_cast<float>(point.x),static_cast<float>(point.y)},6*c.scale);
+            if(index && c.document.items[*index].kind==imago::AnnotationKind::Text){StartTextEdit(*index);return 0;}
+        }
+        if(PtInRect(&c.selection,point))FinishCapture(false);
         return 0;
     }
     case WM_LBUTTONDOWN:{

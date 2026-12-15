@@ -69,9 +69,11 @@ void FillDialog(HWND window,DialogState& state,const Settings& settings) {
     SendDlgItemMessageW(window,IDC_PIN_HOTKEY,HKM_SETHOTKEY,HotkeyWord(settings.pin),0);
     CheckDlgButton(window,IDC_WINDOW_SNAP,settings.windowSnap?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(window,IDC_STARTUP,settings.startup?BST_CHECKED:BST_UNCHECKED);
+    CheckDlgButton(window,IDC_START_MINIMIZED,settings.startMinimized?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(window,IDC_SYSTEM_ACCENT,settings.systemAccent?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(window,IDC_ANIMATIONS,settings.animations?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(window,IDC_CHECK_UPDATES,settings.checkUpdates?BST_CHECKED:BST_UNCHECKED);
+    SendDlgItemMessageW(window,IDC_TRAY_LEFT_CLICK,CB_SETCURSEL,static_cast<WPARAM>(settings.trayLeftClick),0);
     SetDlgItemTextW(window,IDC_SETTINGS_ERROR,L"");UpdateSettingsTheme(window,state);
 }
 void CreateSettingsControls(HWND window,DialogState& state) {
@@ -101,14 +103,19 @@ void CreateSettingsControls(HWND window,DialogState& state) {
     for(int i=0;i<8;++i)button(names[i],IDC_ACCENT_FIRST+i,{44+i*42,234,76+i*42,266},0);
     check(L"界面动效",IDC_ANIMATIONS,{44,372,600,400},0);
     label(L"轻量过渡；Windows 关闭动画时自动停用。",{44,400,634,420},0,1,true);
-    label(L"截图",{44,130,500,154},1,3);
-    check(L"自动吸附窗口",IDC_WINDOW_SNAP,{44,166,620,196},1);
-    label(L"框选时按住 Shift，可以暂时跳过窗口吸附。",{44,202,634,222},1,1,true);
-    label(L"启动与后台",{44,270,500,294},1,3);
-    check(L"登录 Windows 后启动 Imago",IDC_STARTUP,{44,306,620,336},1);
-    label(L"驻留托盘；移动程序后请重新保存开机自启。",{44,338,634,360},1,1,true);
-    check(L"启动时检查更新",IDC_CHECK_UPDATES,{44,370,620,398},1);
-    label(L"每天最多自动检查一次 GitHub；不下载、不自动安装。",{44,400,634,420},1,1,true);
+    label(L"截图",{44,126,500,148},1,3);
+    check(L"自动吸附窗口",IDC_WINDOW_SNAP,{44,154,620,180},1);
+    label(L"框选时按住 Shift，可以暂时跳过窗口吸附。",{44,182,634,200},1,1,true);
+    label(L"启动与托盘",{44,238,500,260},1,3);
+    check(L"登录 Windows 后启动 Imago",IDC_STARTUP,{44,266,620,292},1);
+    label(L"驻留托盘；移动程序后请重新保存开机自启。",{44,294,634,312},1,1,true);
+    check(L"启动时直接最小化到托盘（不显示主窗口）",IDC_START_MINIMIZED,{44,318,620,344},1);
+    check(L"启动时检查更新",IDC_CHECK_UPDATES,{44,350,620,376},1);
+    label(L"托盘左键单击",{44,386,200,410},1);
+    HWND trayCombo=control(L"COMBOBOX",L"",IDC_TRAY_LEFT_CLICK,WS_TABSTOP|CBS_DROPDOWNLIST|WS_VSCROLL,{212,382,420,410},1);
+    SendMessageW(trayCombo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"区域截图"));
+    SendMessageW(trayCombo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"显示主窗口"));
+    SendMessageW(trayCombo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"区域录屏"));
     label(L"全局快捷键",{44,130,600,154},2,3);
     label(L"框选截图",{44,181,232,205},2);
     label(L"剪贴板贴图",{44,237,232,261},2);
@@ -137,7 +144,7 @@ void PaintSettings(HWND window,DialogState& state) {
         RoundFill(dc,SettingsRect(bounds,state),SettingsPx(8,state),p.surface,p.border);
     };
     if(state.page==0){card(116,358,346);card(358,440,434);}
-    else if(state.page==1){card(116,256,238);card(256,440,382);}
+    else if(state.page==1){card(116,228,216);card(228,440,428);}
     else card(116,440,392);
     RECT underline=SettingsRect({24,99,112,102},state);OffsetRect(&underline,SettingsPx(100*state.indicator.value,state),0);
     RoundFill(dc,underline,SettingsPx(2,state),p.accentInk,p.accentInk);
@@ -181,7 +188,7 @@ void PaintSettingsButton(const DRAWITEMSTRUCT& item,DialogState& state) {
 }
 bool PaintSettingsCheck(NMCUSTOMDRAW& draw,DialogState& state) {
     const int id=static_cast<int>(draw.hdr.idFrom);
-    if(id!=IDC_SYSTEM_ACCENT && id!=IDC_ANIMATIONS && id!=IDC_WINDOW_SNAP && id!=IDC_STARTUP && id!=IDC_CHECK_UPDATES)return false;
+    if(id!=IDC_SYSTEM_ACCENT && id!=IDC_ANIMATIONS && id!=IDC_WINDOW_SNAP && id!=IDC_STARTUP && id!=IDC_START_MINIMIZED && id!=IDC_CHECK_UPDATES)return false;
     if(draw.dwDrawStage!=CDDS_PREPAINT)return false;
     const auto& p=state.palette;HDC dc=draw.hdc;const int saved=SaveDC(dc);RECT rect=draw.rc;
     SetDCBrushColor(dc,p.surface);FillRect(dc,&rect,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
@@ -259,7 +266,10 @@ INT_PTR CALLBACK SettingsProc(HWND window,UINT message,WPARAM w,LPARAM l) noexce
             case IDOK: {
                 Settings next=state->draft;next.capture=ReadHotkey(window,IDC_CAPTURE_HOTKEY);next.pin=ReadHotkey(window,IDC_PIN_HOTKEY);
                 next.windowSnap=IsDlgButtonChecked(window,IDC_WINDOW_SNAP)==BST_CHECKED;next.startup=IsDlgButtonChecked(window,IDC_STARTUP)==BST_CHECKED;
+                next.startMinimized=IsDlgButtonChecked(window,IDC_START_MINIMIZED)==BST_CHECKED;
                 next.checkUpdates=IsDlgButtonChecked(window,IDC_CHECK_UPDATES)==BST_CHECKED;
+                const LRESULT traySel=SendDlgItemMessageW(window,IDC_TRAY_LEFT_CLICK,CB_GETCURSEL,0,0);
+                if(traySel>=0 && traySel<=static_cast<LRESULT>(TrayLeftClickAction::RecordVideo))next.trayLeftClick=static_cast<TrayLeftClickAction>(traySel);
                 std::wstring error;
                 if(!state->bindings.ApplyAndSave(next,error)) {
                     if(!Valid(next.capture) || !Valid(next.pin) || next.capture==next.pin || error.starts_with(L"截图快捷键") || error.starts_with(L"贴图快捷键"))SelectSettingsPage(window,*state,2);

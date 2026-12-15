@@ -86,7 +86,9 @@ bool SaveSettings(const Settings& settings) {
         "\r\nCaptureKey="+std::to_string(settings.capture.key)+"\r\nPinModifiers="+std::to_string(settings.pin.modifiers)+
         "\r\nPinKey="+std::to_string(settings.pin.key)+"\r\nWindowSnap="+(settings.windowSnap?"1":"0")+
         "\r\nSystemAccent="+(settings.systemAccent?"1":"0")+"\r\nAccentColor="+std::to_string(settings.accentColor&0xffffff)+
-        "\r\nAnimations="+(settings.animations?"1":"0")+"\r\nCheckUpdates="+(settings.checkUpdates?"1":"0")+"\r\n";
+        "\r\nAnimations="+(settings.animations?"1":"0")+"\r\nCheckUpdates="+(settings.checkUpdates?"1":"0")+
+        "\r\nStartMinimized="+(settings.startMinimized?"1":"0")+
+        "\r\nTrayLeftClick="+std::to_string(static_cast<int>(settings.trayLeftClick))+"\r\n";
     return WriteFileAtomically(path,std::as_bytes(std::span(data.data(),data.size())))==FileWriteResult::Saved;
 }
 WORD HotkeyWord(Hotkey key) {
@@ -112,7 +114,11 @@ Settings LoadSettings() {
     settings.systemAccent=number(L"SystemAccent",1)!=0;
     const auto accent=number(L"AccentColor",settings.accentColor);
     if(accent<=0xffffff)settings.accentColor=accent;
-    settings.animations=number(L"Animations",1)!=0;settings.checkUpdates=number(L"CheckUpdates",1)!=0;return settings;
+    settings.animations=number(L"Animations",1)!=0;settings.checkUpdates=number(L"CheckUpdates",1)!=0;
+    settings.startMinimized=number(L"StartMinimized",0)!=0;
+    const auto trayAction=number(L"TrayLeftClick",static_cast<UINT>(TrayLeftClickAction::Capture));
+    if(trayAction<=static_cast<UINT>(TrayLeftClickAction::RecordVideo))settings.trayLeftClick=static_cast<TrayLeftClickAction>(trayAction);
+    return settings;
 }
 std::wstring HotkeyText(Hotkey hotkey) {
     std::wstring text;if(hotkey.modifiers&MOD_CONTROL)text+=L"Ctrl + ";

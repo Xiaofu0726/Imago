@@ -671,7 +671,13 @@ LRESULT CALLBACK ControllerProc(HWND window,UINT message,WPARAM w,LPARAM l) {
     case TrayMessage:{
         UINT event=LOWORD(l);
         if(event==WM_CONTEXTMENU){POINT point{GET_X_LPARAM(w),GET_Y_LPARAM(w)};if(point.x==-1)GetCursorPos(&point);ShowTrayMenu(point);}
-        else if(event==NIN_SELECT || event==NIN_KEYSELECT)ShowWelcome();
+        else if(event==NIN_SELECT || event==NIN_KEYSELECT){
+            switch(app.settings.trayLeftClick){
+            case imago::TrayLeftClickAction::Capture:ScheduleCapture();break;
+            case imago::TrayLeftClickAction::ShowWindow:ShowWelcome();break;
+            case imago::TrayLeftClickAction::RecordVideo:ScheduleCapture(true);break;
+            }
+        }
         else if(event==WM_LBUTTONDBLCLK)ScheduleCapture();
         return 0;
     }
@@ -768,7 +774,7 @@ int Run(HINSTANCE instance,const std::wstring& commandLine) {
         MessageBoxW(nullptr,L"无法创建系统托盘图标，Imago 将退出。",L"Imago",MB_OK|MB_ICONERROR);DestroyWindow(app.controller);CloseHandle(mutex);return 1;
     }
     if(commandLine==L"--capture")ScheduleCapture();
-    else if(commandLine!=L"--background")ShowWelcome();
+    else if(commandLine!=L"--background" && !app.settings.startMinimized)ShowWelcome();
     if(app.settings.checkUpdates)SetTimer(app.controller,AutoUpdateTimer,10000,nullptr);
     if(!app.captureRegistered || !app.pinRegistered)Notify(L"部分快捷键已被其他程序占用。你仍可使用托盘菜单截图和贴图。",true);
     MSG message{};int result{};

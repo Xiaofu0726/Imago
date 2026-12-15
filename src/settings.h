@@ -8,10 +8,13 @@ struct Hotkey {
     UINT key{};
     bool operator==(const Hotkey&) const = default;
 };
+enum class TrayLeftClickAction { Capture = 0, ShowWindow = 1, RecordVideo = 2 };
 struct Settings {
     Hotkey capture{MOD_CONTROL|MOD_ALT,'A'},pin{MOD_CONTROL|MOD_ALT,'P'};
     bool windowSnap{true};
     bool startup{};
+    bool startMinimized{};
+    TrayLeftClickAction trayLeftClick{TrayLeftClickAction::Capture};
     bool systemAccent{true};
     COLORREF accentColor{RGB(0,103,192)};
     bool animations{true};
