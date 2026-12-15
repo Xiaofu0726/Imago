@@ -9,11 +9,11 @@ void AnnotationDocument::Trim(std::vector<Snapshot>& stack) {
     std::size_t bytes = 0;
     for (const auto& snapshot : stack) {
         bytes += snapshot.size() * sizeof(Annotation);
-        for (const auto& item : snapshot) bytes += item.text.size() * sizeof(wchar_t);
+        for (const auto& item : snapshot) bytes += item.text.size() * sizeof(wchar_t) + item.points.size() * sizeof(D2D1_POINT_2F);
     }
     while (stack.size() > 1 && (stack.size() > 100 || bytes > 8u * 1024u * 1024u)) {
         bytes -= stack.front().size() * sizeof(Annotation);
-        for (const auto& item : stack.front()) bytes -= item.text.size() * sizeof(wchar_t);
+        for (const auto& item : stack.front()) bytes -= item.text.size() * sizeof(wchar_t) + item.points.size() * sizeof(D2D1_POINT_2F);
         stack.erase(stack.begin());
     }
 }
@@ -48,6 +48,14 @@ void AnnotationDocument::DeleteActive() {
     Begin(); items.erase(items.begin() + static_cast<std::ptrdiff_t>(*active)); active.reset(); Commit();
 }
 D2D1_RECT_F AnnotationBounds(const Annotation& item) {
+    if (item.kind == AnnotationKind::Freehand && !item.points.empty()) {
+        float minX = item.points[0].x, maxX = minX, minY = item.points[0].y, maxY = minY;
+        for (const auto& pt : item.points) {
+            minX = std::min(minX, pt.x); maxX = std::max(maxX, pt.x);
+            minY = std::min(minY, pt.y); maxY = std::max(maxY, pt.y);
+        }
+        return D2D1::RectF(minX, minY, maxX, maxY);
+    }
     return D2D1::RectF(std::min(item.x1,item.x2), std::min(item.y1,item.y2),
                        std::max(item.x1,item.x2), std::max(item.y1,item.y2));
 }
@@ -74,6 +82,7 @@ D2D1_COLOR_F Color(COLORREF value) {
 }
 }
 int HitAnnotationHandle(const Annotation& item,D2D1_POINT_2F p,float tolerance) {
+    if(item.kind==AnnotationKind::Freehand || item.kind==AnnotationKind::AutoNumber)return 0;
     if(item.kind==AnnotationKind::Arrow) {
         if(Distance(p,{item.x1,item.y1})<=tolerance)return 1;
         if(Distance(p,{item.x2,item.y2})<=tolerance)return 4;
@@ -94,7 +103,12 @@ std::optional<std::size_t> HitAnnotation(const std::vector<Annotation>& items,D2
     for(std::size_t i=items.size();i>0;--i) {
         const auto& item=items[i-1];const auto bounds=AnnotationBounds(item);
         if((item.kind==AnnotationKind::Mosaic)!=mosaicPass)continue;
-        if(item.kind==AnnotationKind::Arrow) {
+        if(item.kind==AnnotationKind::Freehand) {
+            if(item.points.size()==1 && Distance(point,item.points[0])<=tolerance+item.stroke/2)return i-1;
+            for(std::size_t k=1;k<item.points.size();++k) {
+                if(SegmentDistance(point,item.points[k-1],item.points[k])<=tolerance+item.stroke/2)return i-1;
+            }
+        } else if(item.kind==AnnotationKind::Arrow) {
             const auto wings=ArrowWings(item);
             if(SegmentDistance(point,{item.x1,item.y1},{item.x2,item.y2})<=tolerance+item.stroke/2 ||
                SegmentDistance(point,wings.first,{item.x2,item.y2})<=tolerance+item.stroke/2 ||
@@ -189,6 +203,40 @@ HRESULT DrawAnnotations(ID2D1RenderTarget* target,IDWriteFactory* textFactory,co
             target->DrawLine({item.x1,item.y1},{item.x2,item.y2},brush.Get(),item.stroke);
             target->DrawLine(wings.first,{item.x2,item.y2},brush.Get(),item.stroke);
             target->DrawLine(wings.second,{item.x2,item.y2},brush.Get(),item.stroke);break;
+        }
+        case AnnotationKind::Freehand:{
+            if(item.points.size()==1) {
+                target->FillEllipse(D2D1::Ellipse(item.points[0],item.stroke/2,item.stroke/2),brush.Get());
+            } else if(item.points.size()>=2) {
+                ComPtr<ID2D1Factory> factory;target->GetFactory(&factory);
+                ComPtr<ID2D1StrokeStyle> roundStyle;
+                if(factory) {
+                    auto props=D2D1::StrokeStyleProperties();
+                    props.startCap=props.endCap=props.dashCap=D2D1_CAP_STYLE_ROUND;
+                    props.lineJoin=D2D1_LINE_JOIN_ROUND;
+                    factory->CreateStrokeStyle(props,nullptr,0,&roundStyle);
+                }
+                for(std::size_t k=1;k<item.points.size();++k) {
+                    target->DrawLine(item.points[k-1],item.points[k],brush.Get(),item.stroke,roundStyle.Get());
+                }
+            }
+            break;
+        }
+        case AnnotationKind::AutoNumber:{
+            const float cx=(bounds.left+bounds.right)/2,cy=(bounds.top+bounds.bottom)/2;
+            const float r=std::max(10.f,std::min(bounds.right-bounds.left,bounds.bottom-bounds.top)/2);
+            target->FillEllipse(D2D1::Ellipse({cx,cy},r,r),brush.Get());
+            ComPtr<IDWriteTextFormat> format;
+            if(SUCCEEDED(textFactory->CreateTextFormat(L"Segoe UI",nullptr,DWRITE_FONT_WEIGHT_BOLD,DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,std::max(11.f,r*1.15f),L"",&format))) {
+                format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                brush->SetColor(D2D1::ColorF(D2D1::ColorF::White));
+                const auto label=std::to_wstring(item.number);
+                target->DrawTextW(label.c_str(),static_cast<UINT32>(label.size()),format.Get(),
+                    D2D1::RectF(cx-r,cy-r,cx+r,cy+r),brush.Get());
+            }
+            break;
         }
         case AnnotationKind::Redact:{
             // Opaque, pixel-aligned coverage: no source pixels or editable layers are exported beneath this block.

@@ -7,6 +7,8 @@ UINT ToolCommand(CaptureTool tool) {
     case CaptureTool::Rectangle:return RectangleToolCommand;
     case CaptureTool::Ellipse:return EllipseToolCommand;
     case CaptureTool::Arrow:return ArrowToolCommand;
+    case CaptureTool::Freehand:return FreehandToolCommand;
+    case CaptureTool::AutoNumber:return NumberToolCommand;
     case CaptureTool::Text:return TextToolCommand;
     case CaptureTool::Redact:return RedactToolCommand;
     case CaptureTool::Mosaic:return MosaicToolCommand;
@@ -88,6 +90,8 @@ const wchar_t* ToolLabel(CaptureTool tool) {
     case CaptureTool::Rectangle:return L"标注工具：矩形 (R)";
     case CaptureTool::Ellipse:return L"标注工具：圆形 / 椭圆 (O)";
     case CaptureTool::Arrow:return L"标注工具：箭头 (A)";
+    case CaptureTool::Freehand:return L"标注工具：自由画笔 (D)";
+    case CaptureTool::AutoNumber:return L"标注工具：自动编号 (N)";
     case CaptureTool::Text:return L"标注工具：文字 (T)";
     case CaptureTool::Redact:return L"标注工具：遮盖 (B)";
     case CaptureTool::Mosaic:return L"标注工具：像素马赛克 (M)";
@@ -109,6 +113,8 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
         case CaptureTool::Rectangle:icon=Icon::Rectangle;break;
         case CaptureTool::Ellipse:icon=Icon::Ellipse;break;
         case CaptureTool::Arrow:icon=Icon::Arrow;break;
+        case CaptureTool::Freehand:icon=Icon::Freehand;break;
+        case CaptureTool::AutoNumber:icon=Icon::AutoNumber;break;
         case CaptureTool::Text:icon=Icon::Text;break;
         case CaptureTool::Redact:icon=Icon::Redact;break;
         case CaptureTool::Mosaic:icon=Icon::Mosaic;break;
@@ -117,6 +123,8 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
     case ColorCommand:icon=Icon::Color;break;
     case PickerCommand:icon=Icon::Picker;break;
     case ArrowToolCommand:icon=Icon::Arrow;break;
+    case FreehandToolCommand:icon=Icon::Freehand;break;
+    case NumberToolCommand:icon=Icon::AutoNumber;break;
     case RectangleToolCommand:icon=Icon::Rectangle;break;
     case EllipseToolCommand:icon=Icon::Ellipse;break;
     case TextToolCommand:icon=Icon::Text;break;
@@ -660,6 +668,17 @@ void AnnotationPointerDown(POINT point) {
         case CaptureTool::Rectangle:item.kind=imago::AnnotationKind::Rectangle;break;
         case CaptureTool::Ellipse:item.kind=imago::AnnotationKind::Ellipse;break;
         case CaptureTool::Arrow:item.kind=imago::AnnotationKind::Arrow;break;
+        case CaptureTool::Freehand:item.kind=imago::AnnotationKind::Freehand;item.points.push_back(p);break;
+        case CaptureTool::AutoNumber:{
+            item.kind=imago::AnnotationKind::AutoNumber;
+            int nextNum=1;
+            for(const auto& existing:c.document.items)
+                if(existing.kind==imago::AnnotationKind::AutoNumber)nextNum=std::max(nextNum,existing.number+1);
+            item.number=nextNum;
+            const float radius=std::max(12.f,c.textSize*.55f);
+            item.x1=p.x-radius;item.y1=p.y-radius;item.x2=p.x+radius;item.y2=p.y+radius;
+            break;
+        }
         case CaptureTool::Text:item.kind=imago::AnnotationKind::Text;break;
         case CaptureTool::Redact:item.kind=imago::AnnotationKind::Redact;break;
         case CaptureTool::Mosaic:item.kind=imago::AnnotationKind::Mosaic;break;
@@ -674,6 +693,7 @@ void AnnotationPointerDown(POINT point) {
         }
         c.document.items.push_back(std::move(item));c.document.active=c.document.items.size()-1;
         if(c.tool==CaptureTool::Text){StartTextEdit(*c.document.active);return;}
+        if(c.tool==CaptureTool::AutoNumber){c.document.Commit();LayoutToolbar();RefreshToolbar();InvalidateRect(app.overlay,nullptr,FALSE);return;}
         c.annotationDrag=AnnotationDrag::Create;
     }
     c.anchor=point;SetFocus(app.overlay);SetCapture(app.overlay);HideToolbar();RefreshToolbar();
@@ -685,6 +705,10 @@ void AnnotationPointerMove(POINT point) {
     const float x=static_cast<float>(std::clamp(point.x,c.selection.left,c.selection.right));
     const float y=static_cast<float>(std::clamp(point.y,c.selection.top,c.selection.bottom));
     if(c.annotationDrag==AnnotationDrag::Create){
+        if(item.kind==imago::AnnotationKind::Freehand) {
+            if(item.points.empty() || std::hypot(x-item.points.back().x,y-item.points.back().y)>=2.f)
+                item.points.push_back({x,y});
+        } else {
         item.x2=x;item.y2=y;
         if((GetKeyState(VK_SHIFT)&0x8000) && (item.kind==imago::AnnotationKind::Rectangle || item.kind==imago::AnnotationKind::Ellipse)) {
             const float dx=x-item.x1,dy=y-item.y1;
@@ -693,12 +717,14 @@ void AnnotationPointerMove(POINT point) {
                 dy<0?item.y1-c.selection.top:c.selection.bottom-item.y1});
             item.x2=item.x1+(dx<0?-size:size);item.y2=item.y1+(dy<0?-size:size);
         }
+        }
     }
     else if(c.annotationDrag==AnnotationDrag::Move) {
         const auto bounds=imago::AnnotationBounds(c.originalItem);
         const float dx=std::clamp(static_cast<float>(point.x-c.anchor.x),-bounds.left,c.desktop.width-bounds.right);
         const float dy=std::clamp(static_cast<float>(point.y-c.anchor.y),-bounds.top,c.desktop.height-bounds.bottom);
         item=c.originalItem;item.x1+=dx;item.x2+=dx;item.y1+=dy;item.y2+=dy;
+        for(auto& pt:item.points){pt.x+=dx;pt.y+=dy;}
     } else if(item.kind==imago::AnnotationKind::Arrow) {
         if(c.annotationHandle==1){item.x1=x;item.y1=y;}else{item.x2=x;item.y2=y;}
     } else {
@@ -717,6 +743,7 @@ void EndAnnotationDrag(bool accept) {
     if(accept && c.document.active) {
         const auto& item=c.document.items[*c.document.active];auto bounds=imago::AnnotationBounds(item);
         if(item.kind==imago::AnnotationKind::Arrow)accept=std::hypot(item.x2-item.x1,item.y2-item.y1)>=2;
+        else if(item.kind==imago::AnnotationKind::Freehand)accept=item.points.size()>=2;
         else accept=bounds.right-bounds.left>=2 && bounds.bottom-bounds.top>=2;
     }
     if(accept)c.document.Commit();else c.document.Cancel();
@@ -747,6 +774,8 @@ void CaptureCommandAction(UINT command) {
     case RectangleToolCommand:SetCaptureTool(CaptureTool::Rectangle);return;
     case EllipseToolCommand:SetCaptureTool(CaptureTool::Ellipse);return;
     case ArrowToolCommand:SetCaptureTool(CaptureTool::Arrow);return;
+    case FreehandToolCommand:SetCaptureTool(CaptureTool::Freehand);return;
+    case NumberToolCommand:SetCaptureTool(CaptureTool::AutoNumber);return;
     case TextToolCommand:SetCaptureTool(CaptureTool::Text);return;
     case RedactToolCommand:SetCaptureTool(CaptureTool::Redact);return;
     case MosaicToolCommand:SetMosaicTool(false);return;
@@ -972,6 +1001,8 @@ bool CaptureKey(const MSG& message) {
     case 'R':SetCaptureTool(CaptureTool::Rectangle);return true;
     case 'O':SetCaptureTool(CaptureTool::Ellipse);return true;
     case 'A':SetCaptureTool(CaptureTool::Arrow);return true;
+    case 'D':SetCaptureTool(CaptureTool::Freehand);return true;
+    case 'N':SetCaptureTool(CaptureTool::AutoNumber);return true;
     case 'T':SetCaptureTool(CaptureTool::Text);return true;
     case 'B':SetCaptureTool(CaptureTool::Redact);return true;
     case 'M':SetMosaicTool(shift);return true;
@@ -1023,7 +1054,8 @@ void BeginCapture(bool recording) {
     }
     const std::pair<UINT,const wchar_t*> toolButtons[]{
         {ArrowToolCommand,L"箭头 (A)"},{RectangleToolCommand,L"矩形 (R) · Shift 绘制正方形"},
-        {EllipseToolCommand,L"圆形 / 椭圆 (O) · Shift 绘制正圆"},{TextToolCommand,L"文本 (T)"},
+        {EllipseToolCommand,L"圆形 / 椭圆 (O) · Shift 绘制正圆"},{FreehandToolCommand,L"自由画笔 (D)"},
+        {NumberToolCommand,L"自动编号 (N)"},{TextToolCommand,L"文本 (T)"},
         {RedactToolCommand,L"实色遮盖 (B)"},{MosaicToolCommand,L"像素马赛克 (M)"},
         {BlurToolCommand,L"模糊马赛克 (Shift+M)"},{SelectToolCommand,L"选择标注 (V)"},
         {CropToolCommand,L"调整选区 (C)"}};

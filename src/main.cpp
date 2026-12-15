@@ -57,6 +57,7 @@ constexpr UINT ToolsCommand = 412;
 constexpr UINT MosaicToolCommand = 413;
 constexpr UINT BlurToolCommand = 414;
 constexpr UINT EllipseToolCommand = 415, PickerCommand = 417;
+constexpr UINT FreehandToolCommand = 418, NumberToolCommand = 419;
 constexpr UINT FirstSizeCommand = 450, FirstColorCommand = 460, CustomColorCommand = 468;
 constexpr UINT CaptureCommand = 201, ClipboardPinCommand = 202, WelcomeCommand = 203;
 constexpr UINT ClosePinsCommand = 204, ExitCommand = 205, BackgroundCommand = 206;
@@ -144,7 +145,7 @@ struct Canvas {
     void End() { if (FAILED(target->EndDraw())) Reset(); }
 };
 
-enum class CaptureTool { Select, Rectangle, Ellipse, Arrow, Text, Redact, Mosaic, Blur, Crop };
+enum class CaptureTool { Select, Rectangle, Ellipse, Arrow, Freehand, AutoNumber, Text, Redact, Mosaic, Blur, Crop };
 enum class AnnotationDrag { None, Create, Move, Resize };
 struct Capture {
     Image desktop;

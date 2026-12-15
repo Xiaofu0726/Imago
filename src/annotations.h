@@ -6,7 +6,7 @@
 #include <map>
 
 namespace imago {
-enum class AnnotationKind { Rectangle, Ellipse, Arrow, Text, Redact, Mosaic };
+enum class AnnotationKind { Rectangle, Ellipse, Arrow, Freehand, AutoNumber, Text, Redact, Mosaic };
 enum class MosaicStyle { Pixelate, Blur };
 struct Annotation {
     AnnotationKind kind{AnnotationKind::Rectangle};
@@ -17,7 +17,17 @@ struct Annotation {
     int blockSize{12};
     MosaicStyle mosaicStyle{MosaicStyle::Pixelate};
     std::wstring text;
-    bool operator==(const Annotation&) const = default;
+    std::vector<D2D1_POINT_2F> points;
+    int number{1};
+    bool operator==(const Annotation& o) const {
+        if (kind != o.kind || x1 != o.x1 || y1 != o.y1 || x2 != o.x2 || y2 != o.y2 ||
+            color != o.color || stroke != o.stroke || fontSize != o.fontSize ||
+            blockSize != o.blockSize || mosaicStyle != o.mosaicStyle ||
+            text != o.text || number != o.number || points.size() != o.points.size()) return false;
+        for (std::size_t i = 0; i < points.size(); ++i)
+            if (points[i].x != o.points[i].x || points[i].y != o.points[i].y) return false;
+        return true;
+    }
 };
 
 // Transactions record object data only. A drag or text edit is a single undo step.

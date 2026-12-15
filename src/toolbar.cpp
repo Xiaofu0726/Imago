@@ -68,6 +68,11 @@ void ToolbarRenderer::Icon(ToolbarIcon icon,COLORREF swatch) {
     case ToolbarIcon::Rectangle:rect(4,5,20,19);break;
     case ToolbarIcon::Ellipse:target_->DrawEllipse(D2D1::Ellipse({12,12},8,8),brush_.Get(),1.8f);break;
     case ToolbarIcon::Arrow:line(4,12,20,12);path({{14,6},{20,12},{14,18}});break;
+    case ToolbarIcon::Freehand:
+        path({{4,18},{7,12},{11,16},{15,8},{20,6}});break;
+    case ToolbarIcon::AutoNumber:
+        target_->DrawEllipse(D2D1::Ellipse({12,12},8.5f,8.5f),brush_.Get(),1.8f);
+        path({{10.5f,9.5f},{12.5f,7.5f},{12.5f,16.5f}});line(10,16.5f,15,16.5f);break;
     case ToolbarIcon::Text:path({{4,6},{4,4},{20,4},{20,6}});line(12,4,12,20);line(8,20,16,20);break;
     case ToolbarIcon::Redact:target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(3,7,21,17),2,2),brush_.Get());break;
     case ToolbarIcon::Mosaic:
