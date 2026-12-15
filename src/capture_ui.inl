@@ -106,7 +106,12 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
     using Icon=imago::ToolbarIcon;
     Icon icon=Icon::Select;
     switch(item.CtlID) {
-    case ToolsCommand:icon=c.toolsExpanded?Icon::ChevronUp:Icon::ChevronDown;break;
+    case ToolsCommand:{
+        const auto bounds=CaptureFlyoutBounds(ToolPaletteWidth,ToolbarHeight,ToolsCommand);
+        const bool above=bounds.top<c.toolbar.top;
+        icon=(c.toolsExpanded?!above:above)?Icon::ChevronUp:Icon::ChevronDown;
+        break;
+    }
     case ColorCommand:icon=Icon::Color;break;
     case PickerCommand:icon=Icon::Picker;break;
     case ArrowToolCommand:icon=Icon::Arrow;break;
