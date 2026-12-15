@@ -51,7 +51,7 @@ void GifWriter::WriteFrame(const std::uint8_t* bgra, int width, int height, int 
     ComPtr<IWICFormatConverter> converter;
     Check(factory_->CreateFormatConverter(&converter), L"无法创建 GIF 像素转换器。");
     Check(converter->Initialize(bitmap.Get(), GUID_WICPixelFormat8bppIndexed,
-                                WICBitmapDitherTypeOrdered8x8, palette.Get(), 0.0,
+                                WICBitmapDitherTypeErrorDiffusion, palette.Get(), 0.0,
                                 WICBitmapPaletteTypeCustom),
           L"无法转换 GIF 帧像素格式。");
 
