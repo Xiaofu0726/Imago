@@ -12,7 +12,7 @@ namespace {
 constexpr wchar_t PanelClass[]=L"Imago.RecordingPanel.v1";
 constexpr int Back=1,Reselect=2,Start=3,Pause=4,Stop=5,Computer=6,Microphone=7,Resolution=8,FrameRate=9;
 constexpr int Copy=10,Save=11,Preview=12,Close=13,RecordingMode=14,LastButton=14;
-constexpr int SetupWidth=384,ActiveWidth=308,ResultWidth=344,BarHeight=48;
+constexpr int SetupWidth=392,ActiveWidth=308,ResultWidth=344,BarHeight=48;
 constexpr int Heights[]{0,720,1080,1440,2160},GifHeights[]{0,360,480,720},Rates[]{15,24,30,60},GifRates[]{5,10,15,20,25};
 constexpr int SetupOrder[]{Back,RecordingMode,Reselect,Computer,Microphone,Resolution,FrameRate,Start,Close};
 int Pixel(float value,float scale){return static_cast<int>(std::lround(value*scale));}
@@ -377,7 +377,11 @@ bool RecordingPanel::Create(HINSTANCE instance,HWND owner,UINT message,ID2D1Fact
     ThemeWindow(p.window,p.palette,true);return true;
 }
 void RecordingPanel::Region(RECT region){impl_->options.region=region;impl_->Layout(true);}
-void RecordingPanel::Show(bool show){if(impl_->window)ShowWindow(impl_->window,show?SW_SHOWNOACTIVATE:SW_HIDE);}
+void RecordingPanel::Show(bool show) {
+    if(!impl_->window)return;
+    if(show)SetWindowPos(impl_->window,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    else ShowWindow(impl_->window,SW_HIDE);
+}
 void RecordingPanel::Active(const RecordingStatus& status) {
     auto& p=*impl_;const bool first=!p.active,changed=p.status.state!=status.state;
     const bool newSecond=p.status.elapsed/10000000!=status.elapsed/10000000;
