@@ -17,7 +17,7 @@ UINT ToolCommand(CaptureTool tool) {
     }
     return SelectToolCommand;
 }
-constexpr float ToolbarWidth=628.f,ToolbarHeight=48.f,ToolPaletteWidth=336.f;
+constexpr float ToolbarWidth=608.f,ToolbarHeight=48.f,ToolPaletteWidth=336.f;
 constexpr float StylePaletteWidth=304.f,StylePaletteHeight=188.f;
 constexpr UINT_PTR PaletteMotionTimer=43;
 constexpr COLORREF CaptureColors[]{RGB(232,17,35),RGB(247,99,12),RGB(255,185,0),RGB(16,124,16),
@@ -106,20 +106,7 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
     using Icon=imago::ToolbarIcon;
     Icon icon=Icon::Select;
     switch(item.CtlID) {
-    case ToolsCommand:
-        switch(c.tool) {
-        case CaptureTool::Select:icon=Icon::Select;break;
-        case CaptureTool::Crop:icon=Icon::Crop;break;
-        case CaptureTool::Rectangle:icon=Icon::Rectangle;break;
-        case CaptureTool::Ellipse:icon=Icon::Ellipse;break;
-        case CaptureTool::Arrow:icon=Icon::Arrow;break;
-        case CaptureTool::Freehand:icon=Icon::Freehand;break;
-        case CaptureTool::AutoNumber:icon=Icon::AutoNumber;break;
-        case CaptureTool::Text:icon=Icon::Text;break;
-        case CaptureTool::Redact:icon=Icon::Redact;break;
-        case CaptureTool::Mosaic:icon=Icon::Mosaic;break;
-        case CaptureTool::Blur:icon=Icon::Blur;break;
-        }break;
+    case ToolsCommand:icon=c.toolsExpanded?Icon::ChevronUp:Icon::ChevronDown;break;
     case ColorCommand:icon=Icon::Color;break;
     case PickerCommand:icon=Icon::Picker;break;
     case ArrowToolCommand:icon=Icon::Arrow;break;
@@ -156,10 +143,10 @@ bool PaintCaptureButton(const DRAWITEMSTRUCT& item) {
     imago::IconButtonStyle style;
     style.background=p.background;
     style.fill=primary?imago::BlendColor(p.accent,p.accentText,hot*.1f):imago::BlendColor(active?p.surface:p.background,p.border,hot);
-    style.foreground=!enabled?p.muted:primary?p.accentText:active?p.accentInk:p.text;
+    style.foreground=!enabled?p.muted:primary?p.accentText:(!p.highContrast && (item.CtlID==RectangleToolCommand || item.CtlID==ArrowToolCommand))?RGB(232,17,35):active?p.accentInk:p.text;
     style.border=colorSwatch && active?p.accentInk:p.highContrast?p.border:style.fill;
     style.focus=primary?p.accentText:p.accentInk;style.swatch=colorSwatch?CaptureColors[item.CtlID-FirstColorCommand]:c.color;
-    style.dropdown=item.CtlID==ColorCommand || item.CtlID==ToolsCommand;
+    style.dropdown=item.CtlID==ColorCommand;
     if(style.dropdown) {
         const bool tools=item.CtlID==ToolsCommand;
         const auto bounds=CaptureFlyoutBounds(tools?ToolPaletteWidth:StylePaletteWidth,tools?ToolbarHeight:StylePaletteHeight,item.CtlID);
@@ -302,7 +289,7 @@ void LayoutToolbar() {
     float x=8;
     for(std::size_t i=0;i<c.buttons.size();++i) {
         if(i==3 || i==9 || i==12)x+=8;
-        const float buttonWidth=(i==5 || i==6)?40.f:32.f;
+        const float buttonWidth=i==5?20.f:i==6?40.f:32.f;
         MoveWindow(c.buttons[i],left+Px(x,c.scale),top+margin,Px(buttonWidth,c.scale),Px(32,c.scale),TRUE);
         ShowWindow(c.buttons[i],SW_SHOWNOACTIVATE);
         x+=buttonWidth+4;

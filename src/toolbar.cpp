@@ -139,6 +139,8 @@ void ToolbarRenderer::Icon(ToolbarIcon icon,COLORREF swatch) {
     case ToolbarIcon::Save:path({{5,3},{17,3},{21,7},{21,21},{3,21},{3,3},{5,3}});rect(7,3,15,9);rect(7,14,17,21);break;
     case ToolbarIcon::Copy:rect(8,8,20,21);path({{16,5},{16,3},{3,3},{3,16},{5,16}});break;
     case ToolbarIcon::Cancel:line(6,6,18,18);line(18,6,6,18);break;
+    case ToolbarIcon::ChevronDown:path({{7,10},{12,15},{17,10}});break;
+    case ToolbarIcon::ChevronUp:path({{7,15},{12,10},{17,15}});break;
     }
 }
 }
