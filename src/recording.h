@@ -13,7 +13,7 @@ struct RecordingOptions {
     bool captureCursor{true};
     int gifColors{256}; // 64 / 128 / 256
     bool gifLoop{true};
-    int countdownSeconds{0}; // 0 / 3
+    int countdownSeconds{3}; // 0 / 3
     bool systemAudio{};
     bool microphone{};
     // Empty IDs follow the default endpoint at start; explicit IDs never silently fall back.

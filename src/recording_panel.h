@@ -12,6 +12,7 @@ public:
     bool Create(HINSTANCE instance,HWND owner,UINT message,ID2D1Factory* factory,const Palette& palette,bool animations);
     void Region(RECT region);
     void Show(bool show);
+    void Countdown(int seconds);
     void Active(const RecordingStatus& status);
     void Result(const RecordingStatus& status);
     void Exporting(int percent);

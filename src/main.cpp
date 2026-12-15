@@ -48,7 +48,7 @@ constexpr UINT OcrCommand = 105, CancelOcrCommand = 106;
 constexpr UINT ScrollCommand = 107, FinishScrollCommand = 108, DiscardScrollCommand = 109;
 constexpr UINT ScrollUpCommand = 110, ScrollDownCommand = 111, ScrollManualCommand = 112;
 constexpr UINT RecordingCommand=113,StopRecordingCommand=114,ScreenshotModeCommand=115,RecordingFolderCommand=116;
-constexpr UINT RecordingPanelMessage=WM_APP+5,RecordingTimer=3;
+constexpr UINT RecordingPanelMessage=WM_APP+5,RecordingTimer=3,CountdownTimer=6;
 constexpr UINT OcrCompleteMessage = WM_APP + 4;
 constexpr UINT SelectToolCommand = 401, RectangleToolCommand = 402, ArrowToolCommand = 403;
 constexpr UINT TextToolCommand = 404, RedactToolCommand = 405, CropToolCommand = 406;
@@ -231,6 +231,8 @@ struct App {
     std::unique_ptr<imago::RecordingExport> recordingExport;
     std::optional<imago::RecordingStatus> recordingResult;
     bool exitRecording{},pendingRecording{},pendingGif{};
+    int countdownRemaining{};
+    imago::RecordingOptions countdownOptions;
     imago::UpdateChecker updates;
     std::optional<imago::UpdateResult> updateResult;
     bool manualUpdate{},updateNotice{};
@@ -668,6 +670,7 @@ LRESULT CALLBACK ControllerProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         if(w==UpdateNoticeTimer){PresentUpdateNotice();return 0;}
         if(w==AutoUpdateTimer){KillTimer(window,AutoUpdateTimer);if(app.settings.checkUpdates && imago::AutomaticUpdateDue())CheckUpdates(false);return 0;}
         if(w==RecordingTimer){RecordingTick();return 0;}
+        if(w==CountdownTimer){CountdownTick();return 0;}
         if(w==ScrollTimer){ScrollTick();return 0;}
         if(w==CaptureTimer){KillTimer(window,CaptureTimer);const bool recording=app.pendingRecording,gif=app.pendingGif;app.pendingRecording=false;app.pendingGif=false;BeginCapture(recording,gif);}return 0;
     case WM_INPUT:

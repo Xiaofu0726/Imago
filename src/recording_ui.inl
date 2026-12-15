@@ -63,35 +63,61 @@ void CloseRecordingResult() {
     if(app.recordingExport){app.recordingExport->Cancel();app.recordingExport->Join();app.recordingExport.reset();}
     KillTimer(app.controller,RecordingTimer);app.recordingResult.reset();app.recordingPanel.reset();
 }
+void CancelCountdown() {
+    if(app.countdownRemaining<=0)return;
+    KillTimer(app.controller,CountdownTimer);app.countdownRemaining=0;
+    app.recordingBorder.reset();
+    if(app.overlay)ShowWindow(app.overlay,SW_SHOWNOACTIVATE);
+    app.recordingPanel.reset();
+    if(app.capture){app.capture->recordingMode=false;EnterRecordingMode(app.countdownOptions.format==imago::RecordingFormat::Gif);}
+}
+void StartRecordingNow(const imago::RecordingOptions& options) {
+    std::wstring error;
+    const bool gif=options.format==imago::RecordingFormat::Gif;
+    const auto path=imago::NewRecordingPath(error,gif?L".gif":L".mp4");
+    if(path.empty()){app.recordingBorder.reset();ShowWindow(app.overlay,SW_SHOWNOACTIVATE);LayoutToolbar();MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONERROR);return;}
+    auto recorder=std::make_unique<imago::Recorder>();
+    if(!SetTimer(app.controller,RecordingTimer,100,nullptr)){app.recordingBorder.reset();ShowWindow(app.overlay,SW_SHOWNOACTIVATE);LayoutToolbar();Notify(L"无法启动录屏状态计时器。",true);return;}
+    if(!recorder->Start(options,path,error)) {
+        app.recordingBorder.reset();KillTimer(app.controller,RecordingTimer);ShowWindow(app.overlay,SW_SHOWNOACTIVATE);LayoutToolbar();
+        MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONERROR);return;
+    }
+    app.exitRecording=false;app.recorder=std::move(recorder);
+    app.recordingPanel->Active(app.recorder->Status());app.recordingPanel->Show(true);
+    if(app.previousForeground && IsWindow(app.previousForeground) && IsWindowVisible(app.previousForeground))SetForegroundWindow(app.previousForeground);
+}
+void CountdownTick() {
+    if(app.countdownRemaining<=0){KillTimer(app.controller,CountdownTimer);return;}
+    --app.countdownRemaining;
+    if(app.countdownRemaining>0) {
+        if(app.recordingPanel)app.recordingPanel->Countdown(app.countdownRemaining);
+        return;
+    }
+    KillTimer(app.controller,CountdownTimer);
+    StartRecordingNow(app.countdownOptions);
+}
 void BeginRecording() {
-    if(!app.recordingPanel || app.recorder || !app.capture || !app.capture->selected || app.capture->dragging)return;
+    if(!app.recordingPanel || app.recorder || app.countdownRemaining>0 || !app.capture || !app.capture->selected || app.capture->dragging)return;
     const auto options=app.recordingPanel->Options();std::wstring error;
     if(!imago::ValidateRecording(options,error)) {MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONWARNING);return;}
     if(!app.recordingPanel->ExcludedFromCapture()) {
         MessageBoxW(app.recordingPanel->Window(),L"系统无法排除录屏控制条，请检查桌面合成和系统版本。",L"Imago 录屏",MB_OK|MB_ICONWARNING);return;
     }
-    const bool gif=options.format==imago::RecordingFormat::Gif;
-    const auto path=imago::NewRecordingPath(error,gif?L".gif":L".mp4");
-    if(path.empty()){MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONERROR);return;}
     auto border=std::make_unique<imago::RecordingBorder>();
     if(!border->Create(app.instance,app.controller,options.region,app.palette)) {
         MessageBoxW(app.recordingPanel->Window(),L"无法创建录屏范围提示，请检查桌面合成状态。",L"Imago 录屏",MB_OK|MB_ICONERROR);return;
     }
-    auto recorder=std::make_unique<imago::Recorder>();
-    if(!SetTimer(app.controller,RecordingTimer,100,nullptr)){Notify(L"无法启动录屏状态计时器。",true);return;}
     ShowWindow(app.overlay,SW_HIDE);border->Show();DwmFlush();
+    app.recordingBorder=std::move(border);
     if(options.countdownSeconds>0) {
-        for(int s=options.countdownSeconds;s>0;--s) {
-            Sleep(1000);
-        }
+        app.countdownOptions=options;
+        app.countdownRemaining=options.countdownSeconds;
+        app.recordingPanel->Countdown(app.countdownRemaining);
+        app.recordingPanel->Show(true);
+        if(!SetTimer(app.controller,CountdownTimer,1000,nullptr)){app.countdownRemaining=0;StartRecordingNow(options);}
+        return;
     }
-    if(!recorder->Start(options,path,error)) {
-        border.reset();KillTimer(app.controller,RecordingTimer);ShowWindow(app.overlay,SW_SHOWNOACTIVATE);LayoutToolbar();
-        MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONERROR);return;
-    }
-    app.exitRecording=false;app.recordingBorder=std::move(border);app.recorder=std::move(recorder);
-    app.recordingPanel->Active(app.recorder->Status());app.recordingPanel->Show(true);
-    if(app.previousForeground && IsWindow(app.previousForeground) && IsWindowVisible(app.previousForeground))SetForegroundWindow(app.previousForeground);
+    StartRecordingNow(options);
 }
 void SaveRecordingResult() {
     if(!app.recordingResult || app.recordingExport)return;
@@ -107,6 +133,10 @@ void SaveRecordingResult() {
 void HandleRecordingAction(imago::RecordingAction action) {
     if(app.modal || !app.recordingPanel)return;
     using Action=imago::RecordingAction;
+    if(app.countdownRemaining>0) {
+        if(action==Action::Stop || action==Action::Close)CancelCountdown();
+        return;
+    }
     if(app.recorder) {
         if(action==Action::Stop || action==Action::Close) {
             app.exitRecording=app.exitRecording || action==Action::Close;app.recorder->Stop();app.recordingBorder.reset();

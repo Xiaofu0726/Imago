@@ -38,7 +38,7 @@ struct RecordingPanel::Impl {
     bool active{},excluded{},animations{},placed{},keyboardNavigation{},menuAbove{};
     bool finished{},saving{};
     int savePercent{};
-    int openMenu{};
+    int openMenu{},countdownSeconds{};
     std::array<int,LastButton+1> menuHeights{};
     float scale{1};
     ~Impl(){if(openMenu)EndMenu();if(tooltip && IsWindow(tooltip))DestroyWindow(tooltip);if(window)DestroyWindow(window);}
@@ -119,7 +119,8 @@ struct RecordingPanel::Impl {
             SetDCBrushColor(dc,color);ScopedSelection brush(dc,GetStockObject(DC_BRUSH));SetDCPenColor(dc,color);
             Ellipse(dc,Pixel(12,scale),Pixel(20,scale),Pixel(20,scale),Pixel(28,scale));
             std::wstring text;
-            if(saving)text=L"正在保存 · "+std::to_wstring(savePercent)+L"%";
+            if(countdownSeconds>0)text=L"倒计时 "+std::to_wstring(countdownSeconds)+L" 秒…";
+            else if(saving)text=L"正在保存 · "+std::to_wstring(savePercent)+L"%";
             else if(status.state==RecordingState::Starting)text=L"正在准备…";
             else if(status.state==RecordingState::Finalizing)text=L"正在完成录像…";
             else {
@@ -382,10 +383,20 @@ void RecordingPanel::Show(bool show) {
     if(show)SetWindowPos(impl_->window,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
     else ShowWindow(impl_->window,SW_HIDE);
 }
+void RecordingPanel::Countdown(int seconds) {
+    auto& p=*impl_;const bool first=!p.active;
+    p.active=true;p.finished=false;p.saving=false;p.countdownSeconds=seconds;
+    if(first)p.Layout(false);
+    EnableWindow(GetDlgItem(p.window,Pause),FALSE);
+    EnableWindow(GetDlgItem(p.window,Stop),TRUE);
+    SetDlgItemTextW(p.window,Stop,L"取消倒计时");
+    SetDlgItemTextW(p.window,Close,L"取消并退出录屏 (Esc)");
+    InvalidateRect(p.window,nullptr,FALSE);
+}
 void RecordingPanel::Active(const RecordingStatus& status) {
-    auto& p=*impl_;const bool first=!p.active,changed=p.status.state!=status.state;
+    auto& p=*impl_;const bool first=!p.active,changed=p.status.state!=status.state || p.countdownSeconds!=0;
     const bool newSecond=p.status.elapsed/10000000!=status.elapsed/10000000;
-    p.active=true;p.status=status;if(first)p.Layout(false);
+    p.active=true;p.countdownSeconds=0;p.status=status;if(first)p.Layout(false);
     if(first || changed) {
         EnableWindow(GetDlgItem(p.window,Pause),status.state==RecordingState::Recording || status.state==RecordingState::Paused);
         EnableWindow(GetDlgItem(p.window,Stop),status.state!=RecordingState::Finalizing);
