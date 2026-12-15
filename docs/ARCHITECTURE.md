@@ -30,3 +30,13 @@
 - 空闲时使用阻塞消息循环，无轮询截图、后台定时重绘。更新检查仅在启动达到检查间隔或手动触发时请求 GitHub，网络操作在后台执行。OCR 仅在用户触发时调用系统识别器；等待使用系统事件，不轮询识别状态。Explorer 重启后重新注册托盘图标。
 - 撤销历史只保存对象数据；每个历史栈最多 100 步，目标上限约 8 MiB，至少保留一份快照。每张截图最多 512 个标注，单个文字对象最多 4096 个 UTF-16 代码单元。
 - 马赛克按类型和颗粒／强度缓存缩小后的截图，模糊使用自带 C++ 像素处理，未增加图像库依赖；缓存独立于撤销历史，并与本次截图一起释放。
+
+## Fork 扩展接入点
+
+为减少对上游架构的侵入性修改，后续增强功能建议沿用以下接入点：
+
+- **托盘与启动行为**：`src/main.cpp` 中的 `TrayMessage`（当前仅 `WM_LBUTTONDBLCLK` 触发 `ScheduleCapture()`）与 `wWinMain` 启动参数/欢迎窗口显示逻辑；配置项归口到 `src/settings.h` / `src/settings.cpp` / `src/settings_ui.inl`。
+- **全局快捷键**：`src/settings.h` 中的 `Settings` 与 `HotkeyBindings`；新增 GIF/视频录制快捷键及禁用/恢复默认逻辑时，保持 `RegisterHotKey` 失败回滚机制。
+- **双击完成截图**：`src/capture_ui.inl` 中的 `WM_LBUTTONDBLCLK`（当前仅命中文字标注时进入编辑），可扩展为在非工具栏且未命中文字时调用 `FinishCapture(false)`。
+- **标注工具扩展**：`src/annotations.h` / `src/annotations.cpp` 中的 `AnnotationKind`、`AnnotationDocument`、`DrawAnnotations`、`Composite`，以及 `src/toolbar.h` / `src/toolbar.cpp` 中的矢量图标。
+- **GIF 录制**：复用 `src/recording_video.cpp`（WGC 采集）、`src/recording_border.cpp`、`src/recording_panel.cpp` 与 `src/recording_files.cpp`（文件剪贴板 `CF_HDROP`），新增流式 GIF 编码模块（如 `src/recording_gif.cpp`），避免在内存中缓存全量原始帧。

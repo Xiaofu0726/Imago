@@ -2,6 +2,12 @@
 
 版本遵循 `MAJOR.MINOR.PATCH`，Git 标签使用 `v` 前缀。`0.x` 阶段仍可能调整交互与设置。
 
+## [Unreleased]（Fork 增强开发）
+
+- 初始化个人增强 Fork（基于 `versescribe/Imago` `0.0.1`），配置 `origin` 与 `upstream`。
+- 完成原版 Release x64 基准编译与核心测试验证（`Imago.exe` 基准体积 631 KB）。
+- 更新 `README.md` Fork 来源说明，补充 `ROADMAP.md`、`docs/BUILD.md` 与 `AGENTS.md` / `docs/ARCHITECTURE.md` 开发文档。
+
 ## 0.0.1 — 2026-10-26
 
 首个公开版本。此前本地开发版本号统一重置为 0.0.1。

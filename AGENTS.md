@@ -41,3 +41,11 @@
 ## 交付
 
 简要说明最终行为、编译／测试结果、剩余限制和相关文件或 Release 链接。对未验证内容保持明确。
+
+## 本 Fork 补充约定
+
+- **仓库角色**：本仓库是 `versescribe/Imago` 的个人增强 Fork（`Xiaofu0726/Imago`）。`origin` 指向个人 Fork，`upstream` 指向原作者仓库（已禁用向 `upstream` 推送）。
+- **分支策略**：`main` 保持稳定；新功能在独立分支开发（如 `feature/screenshot-ux`、`feature/custom-hotkeys`、`feature/annotation`、`feature/gif-recording`）；合并到 `main` 前需用户确认。
+- **网络代理**：所有 Git / GitHub CLI 网络操作均通过本机代理 `http://127.0.0.1:7897`。
+- **提交规范**：提交信息使用中文，清晰说明改动，并在功能完成后更新 `CHANGELOG.md` 与 `ROADMAP.md` 中的体积记录。
+- **边界约束**：不引入 AI Agent 自动粘贴/窗口控制/云端上传功能；保持轻量化与低内存占用，尽量减少对上游架构的侵入性修改以便后续同步 `upstream`。

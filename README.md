@@ -4,15 +4,35 @@
 
 **一个轻巧的 Windows 原生截图与录屏工具。**
 
+> **Fork 说明**：本项目是基于 [versescribe/Imago](https://github.com/versescribe/Imago) 开发的个人增强版本。  
+> 原始项目：<https://github.com/versescribe/Imago>  
+> 感谢原作者提供的优秀开源项目。本项目保留原作者版权声明与 Git 提交历史，继续遵循原项目的 [MIT 开源许可证](LICENSE)。
+
 [![Release](https://img.shields.io/github/v/release/versescribe/Imago?style=flat-square&color=0078D4)](https://github.com/versescribe/Imago/releases/latest)
 [![Build](https://github.com/versescribe/Imago/actions/workflows/ci.yml/badge.svg)](https://github.com/versescribe/Imago/actions/workflows/ci.yml)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square)](https://github.com/versescribe/Imago/releases/latest)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square)](CMakeLists.txt)
 [![MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
 
-[**下载最新版**](https://github.com/versescribe/Imago/releases/latest) · [使用指南](docs/USAGE.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/versescribe/Imago/issues)
+[**原版发布页**](https://github.com/versescribe/Imago/releases/latest) · [使用指南](docs/USAGE.md) · [构建指南](docs/BUILD.md) · [开发路线图](ROADMAP.md) · [更新日志](CHANGELOG.md)
 
 </div>
+
+## 本 Fork 增强说明
+
+本 Fork 坚持与原项目一致的技术路线：**C++20 + Win32 原生 API + Direct2D**，无 Electron/.NET/FFmpeg 依赖、无云服务与遥测、单文件便携 EXE。
+
+- **原项目已有功能**：自由框选/窗口吸附/多屏与多 DPI 截图、矩形/椭圆/箭头/文字/实色遮盖/像素马赛克/模糊标注、取色器、系统 OCR、滚动长截图、桌面贴图、区域 MP4 录屏（含可选系统音频/麦克风）、系统托盘与开机自启、主题与强调色。
+- **本 Fork 计划新增功能**：
+  - 区域 **GIF 动图录制与导出**（复用 WGC 采集与录制控制面板，支持 5/10/15/20/25 FPS、倒计时、鼠标指针开关、预览、另存与剪贴板文件复制）。
+  - 标注工具扩展：**直线、自由画笔、自动编号、常用图标（对勾/叉号/感叹号）**。
+  - 全局快捷键扩展：新增 GIF 录制（建议 `Alt+G`）、视频录制（建议 `Alt+R`）快捷键，支持单独关闭快捷键与恢复默认设置。
+- **本 Fork 对原项目的改进**：
+  - 托盘交互优化：支持启动静默常驻托盘、左键单击托盘直接截图、自定义托盘左键默认行为。
+  - 截图交互优化：支持双击选区直接完成截图并复制到剪贴板、关闭浮层并恢复原窗口焦点。
+- **后续开发计划**：详见 [ROADMAP.md](ROADMAP.md)。
+
+---
 
 ## 留住画面，也留出空间
 
