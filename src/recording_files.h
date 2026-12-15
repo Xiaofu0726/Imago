@@ -5,7 +5,7 @@
 
 namespace imago {
 std::wstring RecordingFolder(std::wstring& error);
-std::wstring NewRecordingPath(std::wstring& error);
+std::wstring NewRecordingPath(std::wstring& error, const wchar_t* extension = L".mp4");
 bool CopyRecordingFile(HWND owner,const std::wstring& path,std::wstring& error);
 struct RecordingExportStatus {bool done{},saved{};int percent{};std::wstring path,error;};
 class RecordingExport {

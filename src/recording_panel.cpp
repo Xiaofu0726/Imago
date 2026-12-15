@@ -13,11 +13,11 @@ constexpr wchar_t PanelClass[]=L"Imago.RecordingPanel.v1";
 constexpr int Back=1,Reselect=2,Start=3,Pause=4,Stop=5,Computer=6,Microphone=7,Resolution=8,FrameRate=9;
 constexpr int Copy=10,Save=11,Preview=12,Close=13,RecordingMode=14,LastButton=14;
 constexpr int SetupWidth=384,ActiveWidth=308,ResultWidth=344,BarHeight=48;
-constexpr int Heights[]{0,720,1080,1440,2160},Rates[]{15,24,30,60};
+constexpr int Heights[]{0,720,1080,1440,2160},GifHeights[]{0,360,480,720},Rates[]{15,24,30,60},GifRates[]{5,10,15,20,25};
 constexpr int SetupOrder[]{Back,RecordingMode,Reselect,Computer,Microphone,Resolution,FrameRate,Start,Close};
 int Pixel(float value,float scale){return static_cast<int>(std::lround(value*scale));}
 int Pixel(int value,float scale){return Pixel(static_cast<float>(value),scale);}
-bool Dropdown(int id){return id>=Computer && id<=FrameRate;}
+bool Dropdown(int id){return (id>=Computer && id<=FrameRate) || id==RecordingMode;}
 std::wstring Dimensions(SIZE size){return std::to_wstring(size.cx)+L" × "+std::to_wstring(size.cy);}
 struct MenuItem {
     std::wstring text,deviceId,deviceName;
@@ -39,7 +39,7 @@ struct RecordingPanel::Impl {
     bool finished{},saving{};
     int savePercent{};
     int openMenu{};
-    std::array<int,10> menuHeights{};
+    std::array<int,LastButton+1> menuHeights{};
     float scale{1};
     ~Impl(){if(openMenu)EndMenu();if(tooltip && IsWindow(tooltip))DestroyWindow(tooltip);if(window)DestroyWindow(window);}
 
@@ -55,6 +55,9 @@ struct RecordingPanel::Impl {
     void UpdateLabels() {
         SetDlgItemTextW(window,Computer,(L"电脑音频："+AudioLabel(true)+L" · 展开选择输出设备").c_str());
         SetDlgItemTextW(window,Microphone,(L"麦克风："+AudioLabel(false)+L" · 展开选择输入设备").c_str());
+        SetDlgItemTextW(window,RecordingMode,options.format==RecordingFormat::Gif?L"录制格式：GIF 动图（点击切换 MP4 / 选项）":L"录制格式：MP4 视频（点击切换 GIF / 选项）");
+        EnableWindow(GetDlgItem(window,Computer),options.format==RecordingFormat::Mp4);
+        EnableWindow(GetDlgItem(window,Microphone),options.format==RecordingFormat::Mp4);
         const auto resolution=options.maxHeight?std::to_wstring(options.maxHeight)+L"p":L"原始";
         SetDlgItemTextW(window,Resolution,(L"分辨率："+resolution+L" · 输出 "+Dimensions(RecordingSize(options))).c_str());
         SetDlgItemTextW(window,FrameRate,(L"帧率："+std::to_wstring(options.fps)+L" FPS").c_str());
@@ -182,7 +185,20 @@ struct RecordingPanel::Impl {
         auto add=[&](std::wstring text,bool checked,int value,bool enabled=true,std::wstring deviceId={},std::wstring name={}) {
             items.push_back({std::move(text),std::move(deviceId),std::move(name),checked,enabled,false,value});
         };
-        if(id==Computer || id==Microphone) {
+        if(id==RecordingMode) {
+            add(L"MP4 视频",options.format==RecordingFormat::Mp4,0);
+            add(L"GIF 动图",options.format==RecordingFormat::Gif,1);
+            items.push_back({L"",L"",L"",false,false,true});
+            add(L"录制鼠标指针",options.captureCursor,10);
+            add(L"录制前 3 秒倒计时",options.countdownSeconds>0,11);
+            if(options.format==RecordingFormat::Gif) {
+                items.push_back({L"",L"",L"",false,false,true});
+                add(L"GIF 循环播放",options.gifLoop,12);
+                add(L"GIF 色彩：256 色（高质量）",options.gifColors==256,256);
+                add(L"GIF 色彩：128 色（均衡）",options.gifColors==128,128);
+                add(L"GIF 色彩：64 色（小体积）",options.gifColors==64,64);
+            }
+        }else if(id==Computer || id==Microphone) {
             const bool computer=id==Computer,enabled=computer?options.systemAudio:options.microphone;
             const auto& selectedId=computer?options.systemAudioDevice:options.microphoneDevice;
             auto& selectedName=computer?computerName:microphoneName;
@@ -202,11 +218,21 @@ struct RecordingPanel::Impl {
             if(!devices.error.empty())add(devices.error,false,0,false);
             else if(devices.devices.empty())add(computer?L"未发现可用输出设备":L"未发现可用麦克风",false,0,false);
         }else if(id==Resolution) {
-            for(int height:Heights) {
-                auto candidate=options;candidate.maxHeight=height;
-                add((height?std::to_wstring(height)+L"p":L"原始")+L" · "+Dimensions(RecordingSize(candidate)),options.maxHeight==height,height);
+            if(options.format==RecordingFormat::Gif) {
+                for(int height:GifHeights) {
+                    auto candidate=options;candidate.maxHeight=height;
+                    add((height?std::to_wstring(height)+L"p":L"原始")+L" · "+Dimensions(RecordingSize(candidate)),options.maxHeight==height,height);
+                }
+            }else {
+                for(int height:Heights) {
+                    auto candidate=options;candidate.maxHeight=height;
+                    add((height?std::to_wstring(height)+L"p":L"原始")+L" · "+Dimensions(RecordingSize(candidate)),options.maxHeight==height,height);
+                }
             }
-        }else if(id==FrameRate)for(int rate:Rates)add(std::to_wstring(rate)+L" FPS",options.fps==rate,rate);
+        }else if(id==FrameRate) {
+            if(options.format==RecordingFormat::Gif)for(int rate:GifRates)add(std::to_wstring(rate)+L" FPS",options.fps==rate,rate);
+            else for(int rate:Rates)add(std::to_wstring(rate)+L" FPS",options.fps==rate,rate);
+        }
         return items;
     }
     void ShowMenu(int id) {
@@ -249,7 +275,20 @@ struct RecordingPanel::Impl {
         if(command && command<=items.size()) {
             const auto& item=items[command-1];
             if(item.enabled && !item.separator) {
-                if(id==Computer || id==Microphone) {
+                if(id==RecordingMode) {
+                    if(item.value==0 || item.value==1) {
+                        options.format=item.value==1?RecordingFormat::Gif:RecordingFormat::Mp4;
+                        if(options.format==RecordingFormat::Gif) {
+                            if(options.fps!=5 && options.fps!=10 && options.fps!=15 && options.fps!=20 && options.fps!=25)options.fps=10;
+                            options.systemAudio=false;options.microphone=false;
+                        }else {
+                            if(options.fps!=15 && options.fps!=24 && options.fps!=30 && options.fps!=60)options.fps=30;
+                        }
+                    }else if(item.value==10)options.captureCursor=!options.captureCursor;
+                    else if(item.value==11)options.countdownSeconds=options.countdownSeconds>0?0:3;
+                    else if(item.value==12)options.gifLoop=!options.gifLoop;
+                    else if(item.value==64 || item.value==128 || item.value==256)options.gifColors=item.value;
+                }else if(id==Computer || id==Microphone) {
                     auto& enabled=id==Computer?options.systemAudio:options.microphone;
                     auto& endpoint=id==Computer?options.systemAudioDevice:options.microphoneDevice;
                     auto& name=id==Computer?computerName:microphoneName;
@@ -390,6 +429,16 @@ bool RecordingPanel::DialogMessage(MSG& message) {
         }
     }
     return IsDialogMessageW(p.window,&message)!=FALSE;
+}
+void RecordingPanel::SetFormat(RecordingFormat format) {
+    impl_->options.format=format;
+    if(format==RecordingFormat::Gif) {
+        if(impl_->options.fps!=5 && impl_->options.fps!=10 && impl_->options.fps!=15 && impl_->options.fps!=20 && impl_->options.fps!=25)impl_->options.fps=10;
+        impl_->options.systemAudio=false;impl_->options.microphone=false;
+    }else {
+        if(impl_->options.fps!=15 && impl_->options.fps!=24 && impl_->options.fps!=30 && impl_->options.fps!=60)impl_->options.fps=30;
+    }
+    if(impl_->window)impl_->UpdateLabels();
 }
 RecordingOptions RecordingPanel::Options() const{return impl_->options;}
 HWND RecordingPanel::Window() const{return impl_->window;}

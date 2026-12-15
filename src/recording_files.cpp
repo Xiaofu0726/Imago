@@ -29,12 +29,12 @@ std::wstring RecordingFolder(std::wstring& error) {
     if(code){error=L"无法创建录像暂存目录，请检查磁盘空间和权限。";return {};}
     return path.wstring();
 }
-std::wstring NewRecordingPath(std::wstring& error) {
+std::wstring NewRecordingPath(std::wstring& error, const wchar_t* extension) {
     const auto folder=RecordingFolder(error);if(folder.empty())return {};
     const auto id=UniqueId();if(id.empty()){error=L"无法创建录像文件名。";return {};}
     SYSTEMTIME time{};GetLocalTime(&time);wchar_t name[64]{};
     swprintf_s(name,L"Imago-%04u%02u%02u-%02u%02u%02u-",time.wYear,time.wMonth,time.wDay,time.wHour,time.wMinute,time.wSecond);
-    return (std::filesystem::path(folder)/(name+id+L".mp4")).wstring();
+    return (std::filesystem::path(folder)/(name+id+(extension?extension:L".mp4"))).wstring();
 }
 bool CopyRecordingFile(HWND owner,const std::wstring& path,std::wstring& error) {
     const auto attributes=GetFileAttributesW(path.c_str());

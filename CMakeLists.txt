@@ -34,7 +34,8 @@ target_sources(Imago PRIVATE src/appearance.cpp src/appearance.h src/settings_ui
 target_sources(Imago PRIVATE src/file_io.cpp src/file_io.h src/native_resources.h)
 target_sources(Imago PRIVATE src/recording.cpp src/recording.h src/recording_common.h
   src/recording_audio.cpp src/recording_audio.h src/recording_video.cpp src/recording_video.h
-  src/recording_writer.cpp src/recording_writer.h src/recording_panel.cpp src/recording_panel.h src/recording_ui.inl)
+  src/recording_writer.cpp src/recording_writer.h src/recording_gif.cpp src/recording_gif.h
+  src/recording_panel.cpp src/recording_panel.h src/recording_ui.inl)
 target_sources(Imago PRIVATE src/recording_devices.cpp src/recording_devices.h)
 target_sources(Imago PRIVATE src/recording_border.cpp src/recording_border.h src/recording_files.cpp src/recording_files.h)
 target_sources(Imago PRIVATE src/updates_ui.inl)

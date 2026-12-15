@@ -61,7 +61,7 @@ constexpr UINT FreehandToolCommand = 418, NumberToolCommand = 419;
 constexpr UINT FirstSizeCommand = 450, FirstColorCommand = 460, CustomColorCommand = 468;
 constexpr UINT CaptureCommand = 201, ClipboardPinCommand = 202, WelcomeCommand = 203;
 constexpr UINT ClosePinsCommand = 204, ExitCommand = 205, BackgroundCommand = 206;
-constexpr UINT SettingsCommand = 207;
+constexpr UINT SettingsCommand = 207, GifRecordingCommand = 209;
 constexpr UINT UpdateCommand=208,UpdateCompleteMessage=WM_APP+6,UpdateNoticeTimer=4,AutoUpdateTimer=5;
 constexpr UINT PinResetCommand = 301, PinCloseCommand = 302, PinTopCommand = 303;
 constexpr UINT CaptureTimer = 1, DeferredCaptureMessage = WM_APP + 3;
@@ -230,7 +230,7 @@ struct App {
     std::unique_ptr<imago::RecordingBorder> recordingBorder;
     std::unique_ptr<imago::RecordingExport> recordingExport;
     std::optional<imago::RecordingStatus> recordingResult;
-    bool exitRecording{},pendingRecording{};
+    bool exitRecording{},pendingRecording{},pendingGif{};
     imago::UpdateChecker updates;
     std::optional<imago::UpdateResult> updateResult;
     bool manualUpdate{},updateNotice{};
@@ -254,7 +254,7 @@ std::wstring UpdateButtonText();
 void CheckUpdates(bool manual=true);
 void CompleteUpdateCheck();
 void PresentUpdateNotice();
-void BeginCapture(bool recording);
+void BeginCapture(bool recording, bool gif = false);
 void FinishCapture(bool pin);
 void CloseCapture(bool restoreFocus);
 void PinClipboard();
@@ -268,7 +268,7 @@ void CompleteOcr(WPARAM request);
 void PaintCaptureOcrStatus(Capture& capture);
 void PaintPinOcrStatus(Pin& pin,RECT client);
 void StartScrollCapture();
-void EnterRecordingMode();
+void EnterRecordingMode(bool gif = false);
 void BackToScreenshot();
 void LayoutRecordingPanel();
 void HandleRecordingAction(imago::RecordingAction action);
@@ -310,23 +310,26 @@ void ClosePins() {
     for (const auto& [window, pin] : app.pins) { (void)pin; windows.push_back(window); }
     for (HWND window : windows) DestroyWindow(window);
 }
-void ScheduleCapture(bool recording=false) {
+void ScheduleCapture(bool recording=false, bool gif=false) {
     if (app.modal || app.scroll) return;
     if(ShowRecordingPanel())return;
-    if (app.overlay) { if(recording)EnterRecordingMode();SetForegroundWindow(app.overlay);return; }
+    if (app.overlay) { if(recording)EnterRecordingMode(gif);SetForegroundWindow(app.overlay);return; }
     CancelOcr(false);
     app.previousForeground = GetForegroundWindow();
     if (app.previousForeground == app.welcome) ShowWindow(app.welcome, SW_HIDE);
     // Let tray menus and our welcome window disappear before capturing the selection background.
     if(!SetTimer(app.controller,CaptureTimer,150,nullptr)){Notify(L"无法启动框选，请重试。",true);return;}
-    app.pendingRecording=recording;
+    app.pendingRecording=recording;app.pendingGif=gif;
 }
 void ShowTrayMenu(POINT point) {
     HMENU menu = CreatePopupMenu();
     const auto captureLabel=L"框选截图\t"+imago::HotkeyText(app.settings.capture);
     const auto pinLabel=L"贴出剪贴板图片\t"+imago::HotkeyText(app.settings.pin);
     AppendMenuW(menu, MF_STRING, CaptureCommand, captureLabel.c_str());
-    AppendMenuW(menu, MF_STRING, RecordingCommand, L"开始录屏");
+    const auto recordLabel=L"录制视频 (MP4)\t"+imago::HotkeyText(app.settings.recordVideo);
+    const auto gifLabel=L"录制 GIF 动图\t"+imago::HotkeyText(app.settings.recordGif);
+    AppendMenuW(menu, MF_STRING, RecordingCommand, recordLabel.c_str());
+    AppendMenuW(menu, MF_STRING, GifRecordingCommand, gifLabel.c_str());
     AppendMenuW(menu, MF_STRING, ClipboardPinCommand, pinLabel.c_str());
     if(app.recorder)AppendMenuW(menu,MF_STRING,StopRecordingCommand,L"停止录屏，选择复制或保存");
     AppendMenuW(menu,MF_STRING,RecordingFolderCommand,L"打开录像暂存目录");
@@ -660,15 +663,15 @@ LRESULT CALLBACK ControllerProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         if(imago::HandleSettingsHotkey(l))return 0;
         if(app.hotkeys.CaptureId() && w==static_cast<WPARAM>(app.hotkeys.CaptureId()))ScheduleCapture();
         else if(app.hotkeys.PinId() && w==static_cast<WPARAM>(app.hotkeys.PinId()))PinClipboard();
-        else if(app.hotkeys.RecordVideoId() && w==static_cast<WPARAM>(app.hotkeys.RecordVideoId()))ScheduleCapture(true);
-        else if(app.hotkeys.RecordGifId() && w==static_cast<WPARAM>(app.hotkeys.RecordGifId()))ScheduleCapture(true);
+        else if(app.hotkeys.RecordVideoId() && w==static_cast<WPARAM>(app.hotkeys.RecordVideoId()))ScheduleCapture(true,false);
+        else if(app.hotkeys.RecordGifId() && w==static_cast<WPARAM>(app.hotkeys.RecordGifId()))ScheduleCapture(true,true);
         return 0;
     case WM_TIMER:
         if(w==UpdateNoticeTimer){PresentUpdateNotice();return 0;}
         if(w==AutoUpdateTimer){KillTimer(window,AutoUpdateTimer);if(app.settings.checkUpdates && imago::AutomaticUpdateDue())CheckUpdates(false);return 0;}
         if(w==RecordingTimer){RecordingTick();return 0;}
         if(w==ScrollTimer){ScrollTick();return 0;}
-        if(w==CaptureTimer){KillTimer(window,CaptureTimer);const bool recording=app.pendingRecording;app.pendingRecording=false;BeginCapture(recording);}return 0;
+        if(w==CaptureTimer){KillTimer(window,CaptureTimer);const bool recording=app.pendingRecording,gif=app.pendingGif;app.pendingRecording=false;app.pendingGif=false;BeginCapture(recording,gif);}return 0;
     case WM_INPUT:
         ScrollRawInput(reinterpret_cast<HRAWINPUT>(l));
         return DefWindowProcW(window,message,w,l);
@@ -690,7 +693,8 @@ LRESULT CALLBACK ControllerProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         if(app.modal)return 0;
         switch(LOWORD(w)){
         case CaptureCommand:ScheduleCapture();break;
-        case RecordingCommand:ScheduleCapture(true);break;
+        case RecordingCommand:ScheduleCapture(true,false);break;
+        case GifRecordingCommand:ScheduleCapture(true,true);break;
         case UpdateCommand:CheckUpdates();break;
         case ClipboardPinCommand:PinClipboard();break;
         case WelcomeCommand:ShowWelcome();break;

@@ -12,13 +12,14 @@ void LayoutRecordingPanel() {
     if(visible){RECT region=c.selection;OffsetRect(&region,c.bounds.left,c.bounds.top);app.recordingPanel->Region(region);}
     app.recordingPanel->Show(visible);
 }
-void EnterRecordingMode() {
+void EnterRecordingMode(bool gif) {
     if(app.modal || app.scroll || app.recordingPanel || !app.capture)return;
     if(app.capture->ocrBusy || app.capture->dragging || app.capture->pickingColor || app.capture->annotationDrag!=AnnotationDrag::None)return;
     auto panel=std::make_unique<imago::RecordingPanel>();
     if(!panel->Create(app.instance,app.controller,RecordingPanelMessage,app.factory.Get(),app.palette,app.settings.animations)) {
         Notify(L"无法创建录屏工具栏。",true);return;
     }
+    if(gif)panel->SetFormat(imago::RecordingFormat::Gif);
     EndTextEdit(true);auto& c=*app.capture;c.screenshotTool=c.tool;c.tool=CaptureTool::Crop;c.recordingMode=true;
     c.ocrMessage.clear();app.recordingPanel=std::move(panel);LayoutToolbar();InvalidateRect(app.overlay,nullptr,FALSE);
 }
@@ -34,19 +35,20 @@ void OpenRecordingFolder() {
     if(reinterpret_cast<INT_PTR>(ShellExecuteW(app.controller,L"open",folder.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)
         Notify(L"无法打开录像暂存目录。",true);
 }
-std::wstring RecordingSavePath(HWND owner) {
+std::wstring RecordingSavePath(HWND owner, bool gif) {
     ComPtr<IFileSaveDialog> dialog;
     HRESULT result=CoCreateInstance(CLSID_FileSaveDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&dialog));
     if(FAILED(result)){MessageBoxW(owner,L"无法打开 Windows 保存对话框。",L"Imago 录屏",MB_OK|MB_ICONERROR);return {};}
-    const COMDLG_FILTERSPEC types[]{{L"MP4 视频 (*.mp4)",L"*.mp4"}};
-    dialog->SetFileTypes(1,types);dialog->SetDefaultExtension(L"mp4");dialog->SetTitle(L"保存录像");
+    const COMDLG_FILTERSPEC mp4Types[]{{L"MP4 视频 (*.mp4)",L"*.mp4"}};
+    const COMDLG_FILTERSPEC gifTypes[]{{L"GIF 动图 (*.gif)",L"*.gif"}};
+    dialog->SetFileTypes(1,gif?gifTypes:mp4Types);dialog->SetDefaultExtension(gif?L"gif":L"mp4");dialog->SetTitle(gif?L"保存 GIF 动图":L"保存录像");
     DWORD flags{};dialog->GetOptions(&flags);dialog->SetOptions(flags|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|FOS_OVERWRITEPROMPT|FOS_STRICTFILETYPES);
     constexpr GUID identity{0x430d872f,0xb091,0x4bad,{0xa1,0xd4,0xda,0x8c,0x43,0xea,0x9a,0x80}};
     dialog->SetClientGuid(identity);
     ComPtr<IShellItem> folder;
-    if(SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Videos,KF_FLAG_DEFAULT,nullptr,IID_PPV_ARGS(&folder))))dialog->SetDefaultFolder(folder.Get());
+    if(SUCCEEDED(SHGetKnownFolderItem(gif?FOLDERID_Pictures:FOLDERID_Videos,KF_FLAG_DEFAULT,nullptr,IID_PPV_ARGS(&folder))))dialog->SetDefaultFolder(folder.Get());
     SYSTEMTIME time{};GetLocalTime(&time);wchar_t name[80]{};
-    swprintf_s(name,L"Imago-%04u%02u%02u-%02u%02u%02u.mp4",time.wYear,time.wMonth,time.wDay,time.wHour,time.wMinute,time.wSecond);dialog->SetFileName(name);
+    swprintf_s(name,gif?L"Imago-%04u%02u%02u-%02u%02u%02u.gif":L"Imago-%04u%02u%02u-%02u%02u%02u.mp4",time.wYear,time.wMonth,time.wDay,time.wHour,time.wMinute,time.wSecond);dialog->SetFileName(name);
     result=dialog->Show(owner);
     if(result==HRESULT_FROM_WIN32(ERROR_CANCELLED))return {};
     ComPtr<IShellItem> file;PWSTR path=nullptr;
@@ -67,7 +69,8 @@ void BeginRecording() {
     if(!app.recordingPanel->ExcludedFromCapture()) {
         MessageBoxW(app.recordingPanel->Window(),L"系统无法排除录屏控制条，请检查桌面合成和系统版本。",L"Imago 录屏",MB_OK|MB_ICONWARNING);return;
     }
-    const auto path=imago::NewRecordingPath(error);
+    const bool gif=options.format==imago::RecordingFormat::Gif;
+    const auto path=imago::NewRecordingPath(error,gif?L".gif":L".mp4");
     if(path.empty()){MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONERROR);return;}
     auto border=std::make_unique<imago::RecordingBorder>();
     if(!border->Create(app.instance,app.controller,options.region,app.palette)) {
@@ -76,6 +79,11 @@ void BeginRecording() {
     auto recorder=std::make_unique<imago::Recorder>();
     if(!SetTimer(app.controller,RecordingTimer,100,nullptr)){Notify(L"无法启动录屏状态计时器。",true);return;}
     ShowWindow(app.overlay,SW_HIDE);border->Show();DwmFlush();
+    if(options.countdownSeconds>0) {
+        for(int s=options.countdownSeconds;s>0;--s) {
+            Sleep(1000);
+        }
+    }
     if(!recorder->Start(options,path,error)) {
         border.reset();KillTimer(app.controller,RecordingTimer);ShowWindow(app.overlay,SW_SHOWNOACTIVATE);LayoutToolbar();
         MessageBoxW(app.recordingPanel->Window(),error.c_str(),L"Imago 录屏",MB_OK|MB_ICONERROR);return;
@@ -86,8 +94,9 @@ void BeginRecording() {
 }
 void SaveRecordingResult() {
     if(!app.recordingResult || app.recordingExport)return;
+    const bool gif=app.recordingResult->path.ends_with(L".gif");
     std::wstring path;
-    {CaptureModalScope modal;path=RecordingSavePath(app.recordingPanel->Window());}
+    {CaptureModalScope modal;path=RecordingSavePath(app.recordingPanel->Window(),gif);}
     if(path.empty())return;
     auto task=std::make_unique<imago::RecordingExport>();std::wstring error;
     if(!SetTimer(app.controller,RecordingTimer,100,nullptr)){Notify(L"无法启动录像保存任务。",true);return;}
@@ -111,7 +120,11 @@ void HandleRecordingAction(imago::RecordingAction action) {
         if(app.recordingExport)return;
         if(action==Action::Copy) {
             std::wstring error;
-            if(imago::CopyRecordingFile(app.controller,app.recordingResult->path,error)){CloseRecordingResult();Notify(L"视频文件已复制，可粘贴到文件夹或支持文件粘贴的应用。");}
+            if(imago::CopyRecordingFile(app.controller,app.recordingResult->path,error)){
+                const bool gif=app.recordingResult->path.ends_with(L".gif");
+                CloseRecordingResult();
+                Notify(gif?L"GIF 动图文件已复制，可粘贴到文件夹或支持文件粘贴的应用。":L"视频文件已复制，可粘贴到文件夹或支持文件粘贴的应用。");
+            }
             else Notify(error.c_str(),true);
         }else if(action==Action::Save)SaveRecordingResult();
         else if(action==Action::Preview && reinterpret_cast<INT_PTR>(ShellExecuteW(app.recordingPanel->Window(),L"open",app.recordingResult->path.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)

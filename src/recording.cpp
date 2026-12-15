@@ -2,6 +2,7 @@
 #include "recording_audio.h"
 #include "recording_video.h"
 #include "recording_writer.h"
+#include "recording_gif.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -24,7 +25,11 @@ bool ValidateRecording(const RecordingOptions& options,std::wstring& error) {
     const auto size=RecordingSize(options);
     if(size.cx<16 || size.cy<16){error=L"录屏区域至少需要 16 × 16 像素。";return false;}
     if(size.cx>8192 || size.cy>8192 || static_cast<std::int64_t>(size.cx)*size.cy>33554432){error=L"输出分辨率过大，请选择较低的分辨率。";return false;}
-    if(options.fps!=15 && options.fps!=24 && options.fps!=30 && options.fps!=60){error=L"请选择有效的录屏帧率。";return false;}
+    if(options.format==RecordingFormat::Gif) {
+        if(options.fps!=5 && options.fps!=10 && options.fps!=15 && options.fps!=20 && options.fps!=25){error=L"请选择有效的 GIF 帧率（5 / 10 / 15 / 20 / 25 FPS）。";return false;}
+    } else {
+        if(options.fps!=15 && options.fps!=24 && options.fps!=30 && options.fps!=60){error=L"请选择有效的录屏帧率。";return false;}
+    }
     MONITORINFO info{sizeof(info)};const auto monitor=MonitorFromRect(&options.region,MONITOR_DEFAULTTONULL);
     RECT overlap{};
     if(!monitor || !GetMonitorInfoW(monitor,&info) || !IntersectRect(&overlap,&options.region,&info.rcMonitor) || !EqualRect(&overlap,&options.region)) {
@@ -67,6 +72,59 @@ struct Recorder::Impl {
         try {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
             struct Apartment {~Apartment(){winrt::uninit_apartment();}} apartment;
+            if(options.format==RecordingFormat::Gif) {
+                ScreenSource screen(options,wake);
+                GifWriter writer(options,path);
+                const auto waiting=Clock();
+                while(!screen.Update()) {
+                    if(stop.load()){Publish(RecordingState::Cancelled,0);return;}
+                    if(Clock()-waiting>5*Second)throw winrt::hresult_error(E_FAIL,L"未收到屏幕画面，请检查采集权限和显示器状态。");
+                    WaitForSingleObject(wake->handle,20);
+                }
+                if(stop.load()){Publish(RecordingState::Cancelled,0);return;}
+                const LONGLONG origin=Clock();
+                LONGLONG pausedTime=0,pauseStart=0,elapsed=0,lastIndex=-1;
+                bool isPaused=false;
+                const int delayCs=std::max(2,100/std::max(1,options.fps));
+                std::vector<std::uint8_t> bgra;
+                int width=0,height=0;
+                Publish(RecordingState::Recording,0,path);
+                std::wstring failure;
+                try {
+                    for(;;) {
+                        const auto now=Clock();elapsed=(isPaused?pauseStart:now)-origin-pausedTime;
+                        if(stop.load())break;
+                        const bool requested=paused.load();
+                        if(requested!=isPaused) {
+                            if(requested){pauseStart=now;isPaused=true;}
+                            else{pausedTime+=now-pauseStart;isPaused=false;}
+                            Publish(isPaused?RecordingState::Paused:RecordingState::Recording,elapsed,path);
+                        }
+                        screen.Update();
+                        if(!isPaused) {
+                            const LONGLONG index=elapsed*options.fps/Second;
+                            if(index>lastIndex && screen.ReadBgraFrame(bgra,width,height)) {
+                                writer.WriteFrame(bgra.data(),width,height,width*4,delayCs);
+                                lastIndex=index;
+                            }
+                            Publish(RecordingState::Recording,elapsed,path);
+                        }
+                        WaitForSingleObject(wake->handle,isPaused?50:15);
+                    }
+                } catch(const winrt::hresult_error& error){failure=RecordingError(error);}
+                catch(const std::exception&){failure=L"GIF 录制过程发生错误，已停止。";}
+                Publish(RecordingState::Finalizing,elapsed,path);
+                screen.Stop();
+                if(lastIndex<0) {
+                    DeleteFileW(path.c_str());
+                    Publish(failure.empty()?RecordingState::Cancelled:RecordingState::Failed,elapsed,{},failure);
+                    return;
+                }
+                writer.Finish();
+                if(!failure.empty())Publish(RecordingState::Failed,elapsed,path,failure);
+                else Publish(RecordingState::Completed,elapsed,path);
+                return;
+            }
             MediaRuntime media;
             ScreenSource screen(options,wake);
             std::unique_ptr<AudioSource> computer,microphone;

@@ -1020,7 +1020,7 @@ bool CaptureKey(const MSG& message) {
     }else if(c.tool==CaptureTool::Crop)c.selection=imago::MoveRectWithin(c.selection,dx,dy,c.desktop.width,c.desktop.height);
     LayoutToolbar();RefreshToolbar();return true;
 }
-void BeginCapture(bool recording) {
+void BeginCapture(bool recording, bool gif) {
     if(app.overlay || app.modal)return;
     std::wstring error;auto capture=std::make_unique<Capture>();
     DwmFlush();capture->desktop=imago::CaptureDesktop(capture->bounds,error);
@@ -1075,7 +1075,7 @@ void BeginCapture(bool recording) {
     addButton(CustomColorCommand,L"自定义颜色…",c.styleButtons);
     addButton(DeleteCommand,L"删除选中标注 (Delete)",c.styleButtons);
     HideToolbar();UpdateWindowHover();ShowWindow(app.overlay,SW_SHOW);SetForegroundWindow(app.overlay);SetFocus(app.overlay);
-    if(recording)EnterRecordingMode();
+    if(recording)EnterRecordingMode(gif);
 }
 void CloseCapture(bool restoreFocus) {
     if(app.recorder){app.recorder->Stop();return;}

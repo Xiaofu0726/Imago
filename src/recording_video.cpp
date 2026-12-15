@@ -29,7 +29,7 @@ ScreenSource::ScreenSource(const RecordingOptions& options,std::shared_ptr<Event
     auto direct3d=inspectable.as<winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice>();
     pool_=Direct3D11CaptureFramePool::CreateFreeThreaded(direct3d,DirectXPixelFormat::B8G8R8A8UIntNormalized,2,item_.Size());
     session_=pool_.CreateCaptureSession(item_);
-    session_.IsCursorCaptureEnabled(true);
+    session_.IsCursorCaptureEnabled(options.captureCursor);
     arrived_=pool_.FrameArrived(winrt::auto_revoke,[wake](auto const&,auto const&){SetEvent(wake->handle);});
     closed_=item_.Closed(winrt::auto_revoke,[closed=targetClosed_,wake](auto const&,auto const&){closed->store(true);SetEvent(wake->handle);});
 
@@ -38,7 +38,8 @@ ScreenSource::ScreenSource(const RecordingOptions& options,std::shared_ptr<Event
     texture.Format=DXGI_FORMAT_B8G8R8A8_UNORM;texture.SampleDesc.Count=1;texture.Usage=D3D11_USAGE_DEFAULT;
     texture.BindFlags=D3D11_BIND_RENDER_TARGET|D3D11_BIND_SHADER_RESOURCE;
     Check(device_->CreateTexture2D(&texture,nullptr,&cropped_),L"无法创建录屏裁剪缓冲区。");
-    texture.Width=output_.cx;texture.Height=output_.cy;texture.Format=DXGI_FORMAT_NV12;texture.BindFlags=D3D11_BIND_RENDER_TARGET;
+    bgraOutput_=options.format==RecordingFormat::Gif;
+    texture.Width=output_.cx;texture.Height=output_.cy;texture.Format=bgraOutput_?DXGI_FORMAT_B8G8R8A8_UNORM:DXGI_FORMAT_NV12;texture.BindFlags=D3D11_BIND_RENDER_TARGET;
     Check(device_->CreateTexture2D(&texture,nullptr,&converted_),L"显卡不支持所选录屏分辨率，请降低分辨率。");
     texture.Usage=D3D11_USAGE_STAGING;texture.BindFlags=0;texture.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
     Check(device_->CreateTexture2D(&texture,nullptr,&staging_),L"无法创建视频编码缓冲区。");
@@ -63,7 +64,7 @@ ScreenSource::ScreenSource(const RecordingOptions& options,std::shared_ptr<Event
     rgb.RGB_Range=0;rgb.Nominal_Range=D3D11_VIDEO_PROCESSOR_NOMINAL_RANGE_0_255;
     yuv.YCbCr_Matrix=1;yuv.Nominal_Range=D3D11_VIDEO_PROCESSOR_NOMINAL_RANGE_16_235;
     videoContext_->VideoProcessorSetStreamColorSpace(processor_.Get(),0,&rgb);
-    videoContext_->VideoProcessorSetOutputColorSpace(processor_.Get(),&yuv);
+    videoContext_->VideoProcessorSetOutputColorSpace(processor_.Get(),bgraOutput_?&rgb:&yuv);
     session_.StartCapture();
 }
 ScreenSource::~ScreenSource(){Stop();}
@@ -107,5 +108,21 @@ ComPtr<IMFMediaBuffer> ScreenSource::VideoBuffer() {
     }
     Check(buffer->SetCurrentLength(bytes),L"无法设置视频数据长度。");
     return buffer;
+}
+bool ScreenSource::ReadBgraFrame(std::vector<std::uint8_t>& bgra, int& width, int& height) {
+    if(!bgraOutput_ || !haveFrame_)return false;
+    D3D11_VIDEO_PROCESSOR_STREAM stream{};stream.Enable=TRUE;stream.pInputSurface=inputView_.Get();
+    Check(videoContext_->VideoProcessorBlt(processor_.Get(),outputView_.Get(),0,1,&stream),L"GIF 画面裁剪或缩放失败。");
+    context_->CopyResource(staging_.Get(),converted_.Get());
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    Check(context_->Map(staging_.Get(),0,D3D11_MAP_READ,0,&mapped),L"无法读取 GIF 画面。");
+    struct Unmap {ID3D11DeviceContext* context;ID3D11Texture2D* texture;~Unmap(){context->Unmap(texture,0);}} unmap{context_.Get(),staging_.Get()};
+    width=output_.cx;height=output_.cy;
+    const std::size_t rowBytes=static_cast<std::size_t>(width)*4;
+    bgra.resize(rowBytes*height);
+    for(int row=0;row<height;++row) {
+        std::memcpy(bgra.data()+row*rowBytes,static_cast<const BYTE*>(mapped.pData)+static_cast<std::size_t>(row)*mapped.RowPitch,rowBytes);
+    }
+    return true;
 }
 }

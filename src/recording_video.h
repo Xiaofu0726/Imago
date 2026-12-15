@@ -15,7 +15,9 @@ public:
     void Stop() noexcept;
     bool Update();
     ComPtr<IMFMediaBuffer> VideoBuffer();
+    bool ReadBgraFrame(std::vector<std::uint8_t>& bgra, int& width, int& height);
 private:
+    bool bgraOutput_{};
     SIZE input_{},output_{},monitorSize_{};
     RECT crop_{};
     bool haveFrame_{};

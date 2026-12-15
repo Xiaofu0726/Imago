@@ -17,6 +17,7 @@ public:
     void Exporting(int percent);
     void Theme(const Palette& palette,bool animations);
     bool DialogMessage(MSG& message);
+    void SetFormat(RecordingFormat format);
     RecordingOptions Options() const;
     HWND Window() const;
     bool ExcludedFromCapture() const;

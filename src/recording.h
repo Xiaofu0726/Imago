@@ -4,10 +4,16 @@
 #include <string>
 
 namespace imago {
+enum class RecordingFormat { Mp4 = 0, Gif = 1 };
 struct RecordingOptions {
     RECT region{}; // Physical desktop pixels; one monitor per recording.
     int maxHeight{}; // 0 = original; otherwise fit inside a 16:9 resolution envelope.
     int fps{30};
+    RecordingFormat format{RecordingFormat::Mp4};
+    bool captureCursor{true};
+    int gifColors{256}; // 64 / 128 / 256
+    bool gifLoop{true};
+    int countdownSeconds{0}; // 0 / 3
     bool systemAudio{};
     bool microphone{};
     // Empty IDs follow the default endpoint at start; explicit IDs never silently fall back.
